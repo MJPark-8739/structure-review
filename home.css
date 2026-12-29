@@ -1,0 +1,26 @@
+/* 홈 화면 앱에만 있는 모양 */
+.wait { display: grid; place-items: center; width: 100%; min-height: 72px; padding: 8px 12px; background: var(--ti); color: var(--mu); font-size: 14px; line-height: 1.45; text-align: center; }
+.peek .wait, .shot .wait { min-height: 100%; font-size: 0; }
+.tile .wait { aspect-ratio: 320 / 190; border-radius: 8px; }
+.ink:has(.wait), .peek:has(.wait) { filter: none !important; }
+.steps { counter-reset: n; display: grid; gap: 16px; margin-top: 16px; }
+.steps > li { counter-increment: n; position: relative; padding-left: 42px; min-height: 28px; }
+.steps > li::before { content: counter(n); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%; background: var(--bf); color: var(--rs); font-weight: 600; font-size: 15px; display: grid; place-items: center; }
+.steps > li:has(> .btn)::before { top: 10px; }
+.share { display: inline; width: 24px; height: 24px; vertical-align: -5px; color: var(--rs); }
+.secret { -webkit-text-security: disc; }
+.more { margin-top: 12px; }
+.more summary { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--mu); cursor: pointer; }
+.dl dd { min-width: 0; }
+
+/* 아이패드 아래쪽 막대에 단추가 가리지 않게 */
+main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+.dock { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+#toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+.zoom { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
+@media (min-width: 900px) {
+  main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .dock { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  #toast { bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+}
