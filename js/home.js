@@ -252,7 +252,7 @@ window.HOME = (() => {
     if (st.err === 'bad_token') return `GitHub 토큰이 만료되었거나 지워졌습니다. 기록은 이 기기에 남아 있습니다. ${go('설정')}에서 새 토큰을 넣어 주세요.`;
     if (st.err === 'missing' || st.err === 'no_write') return `저장소에 기록을 올릴 수 없습니다. 기록은 이 기기에 남아 있습니다. ${go('설정')}에서 다시 연결해 주세요.`;
     if (pend.length && st.err) return '아직 올리지 못한 기록이 있습니다. 이 기기에 남아 있고, 인터넷에 연결되면 자동으로 올립니다.';
-    if (st.fresh || st.newer) return (st.fresh ? '새 문제가 들어왔습니다.' : '앱의 새 버전이 들어왔습니다.') + ' <button class="btn t" data-a="reload" style="min-height:0;padding:0">새로 열기</button>';
+    if (st.fresh || st.newer) return (st.fresh ? '새 자료가 들어왔습니다.' : '앱의 새 버전이 들어왔습니다.') + ' <button class="btn t" data-a="reload" style="min-height:0;padding:0">새로 열기</button>';
     if (st.all && st.got < st.all) return `책 그림을 받고 있습니다 (${st.all}장 가운데 ${st.got}장). 다 받으면 인터넷 없이도 볼 수 있습니다.`;
     return '';
   }
@@ -269,7 +269,7 @@ window.HOME = (() => {
   (async () => {
     const [b, bk, hv, tr] = await Promise.all(['base', 'book', 'have', 'tree'].map(k => idb.get('kv', k).catch(() => null)));
     Object.assign(base, b || {}); have = hv || {}; tree = tr;
-    Object.assign(window, { PROBLEMS: bk?.problems || [], PAGE: bk?.page || {}, CUT: bk?.cut || {}, SHEET_W: bk?.w || 1136 });
+    Object.assign(window, { PROBLEMS: bk?.problems || [], PAGE: bk?.page || {}, CUT: bk?.cut || {}, SHEET_W: bk?.w || 1136, HINTS: bk?.hints || {} });
     me.ready = !!bk; me.plan = bk?.plan || null;
     for (const f of tag.next.split(' ')) {
       const s = document.createElement('script'); s.src = f; s.async = false;

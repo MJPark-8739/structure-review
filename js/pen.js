@@ -89,6 +89,7 @@ const PEN = (() => {
       ${COLORS.map((c, i) => tb('c', i, CNAME[i], `<b style="background:${c}"></b>`)).join('')}<i></i>
       ${WIDTHS.map((w, i) => tb('w', i, WNAME[i], `<b class="w" style="height:${2 + i * 2}px"></b>`)).join('')}<i></i>
       <button class="pen-b" data-p="undo" aria-label="되돌리기" title="되돌리기">${ico('undo')}</button><button class="pen-b" data-p="redo" aria-label="다시 하기" title="다시 하기">${ico('redo')}</button></div>
+    <button class="pen-b" data-a="calc" aria-label="계산기" title="계산기">${ico('calc')}</button>
     <details class="pen-more"><summary class="pen-b" aria-label="더 보기" title="더 보기">${ico('more')}</summary><div class="pen-menu">
       <button data-p="finger" aria-pressed="false">손가락으로 쓰기</button><button data-p="wipe">모두 지우기</button></div></details>
     <button class="btn pen-wide" data-p="wide"></button><button class="btn p" data-p="done">${esc(d.label)}</button>`;
@@ -167,15 +168,20 @@ const PEN = (() => {
     const cs = getComputedStyle(side), inner = side.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
     const room = Math.max(64, Math.min(Math.round(H * clamp(pref.split, ...SPLIT)), H - grip.offsetHeight - 180));
     side.style.maxHeight = room + 'px'; grip.setAttribute('aria-valuenow', Math.round(room / H * 100));
-    if (side.classList.contains('big')) q.style.width = Math.max(inner, 1136) + 'px';
+    /* 힌트를 곁에 펴면(.pen-aid) 문제만 줄인다. 넓은 화면에서는 문제 오른쪽에, 좁으면 문제 아래에 둔다 */
+    const aid = q.querySelector(':scope > .pen-aid'), big = side.classList.contains('big'), m = aid ? q.querySelector(':scope > .pen-main') : q;
+    const two = !!aid && !big && inner >= 880, aw = two ? clamp(Math.round(inner * .4), 320, 460) : 0, free = inner - (two ? aw + 20 : 0);
+    const goal = aid && !two ? Math.max(Math.round(room * .5), room - 190) : room;
+    if (aid) { q.classList.toggle('two', two); q.style.width = big ? '' : inner + 'px'; aid.style.width = two ? aw + 'px' : ''; aid.style.maxHeight = two ? Math.max(120, room - pad) + 'px' : ''; }
+    if (big) m.style.width = Math.max(inner, 1136) + 'px';
     else {
-      const most = Math.min(inner, WIDE), least = q.querySelector('[data-read]') ? most : Math.min(most, NARROW); let w = most;   // 풀이처럼 길게 읽을 것은 줄이지 않는다
+      const most = Math.min(free, WIDE), least = m.querySelector('[data-read]') ? most : Math.min(most, NARROW); let w = most;   // 풀이처럼 길게 읽을 것은 줄이지 않는다
       for (let n = 0; n < 4; n++) {
-        q.style.width = w + 'px';
-        let p = 0; for (const e of q.querySelectorAll('.pic')) p += e.offsetHeight;
-        const all = q.offsetHeight + pad;
-        if (all <= room || !p || w <= least) break;
-        w = Math.max(least, Math.min(w - 1, Math.floor(w * (room - (all - p)) / p)));
+        m.style.width = w + 'px';
+        let p = 0; for (const e of m.querySelectorAll('.pic')) p += e.offsetHeight;
+        const all = m.offsetHeight + pad;
+        if (all <= goal || !p || w <= least) break;
+        w = Math.max(least, Math.min(w - 1, Math.floor(w * (goal - (all - p)) / p)));
       }
     }
     place();

@@ -40,6 +40,7 @@ const ICONS = {
   pen: 'M4 20l1.3-5L16.4 3.9a2 2 0 0 1 2.8 0l.9.9a2 2 0 0 1 0 2.8L9 18.7zM14.3 6l3.7 3.7', line: 'M4.5 19.5l15-15', eraser: 'M9 19.5 3.9 14.4a1.7 1.7 0 0 1 0-2.4l8.2-8.2a1.7 1.7 0 0 1 2.4 0l5.6 5.6a1.7 1.7 0 0 1 0 2.4L12 19.5zM7.6 8.5l7.8 7.8M12 19.5h8.5',
   undo: 'M8.5 6 4 10.5 8.5 15M4 10.5h10a5 5 0 0 1 0 10h-3', redo: 'M15.5 6 20 10.5 15.5 15M20 10.5H10a5 5 0 0 0 0 10h3', more: 'M5 12h.01M12 12h.01M19 12h.01',
   share: 'M12 14.5V3m-4 3.8L12 3l4 3.8M8 10H5.5v11h13V10H16',
+  calc: 'M6 3h12v18H6zM9 7h6M9 11.5h.01M12 11.5h.01M15 11.5h.01M9 14.7h.01M12 14.7h.01M15 14.7h.01M9 17.9h.01M12 17.9h.01M15 17.9h.01',
 };
 const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 
@@ -117,7 +118,7 @@ function itemOf(key) {
 const blobUrl = id => home ? `photos/${id}.jpg` : '/_blob/' + encodeURIComponent(id);
 
 /* ── 저장: 먼저 이 기기에 적고, 연결되면 저장소로 올린다 ── */
-const COLL = ['cards', 'attempts', 'review', 'myq', 'mycards', 'tests', 'days', 'meta', 'qa'];   // qa: 물어본 것과 답, 카드나 문제마다 하나
+const COLL = ['cards', 'attempts', 'review', 'myq', 'mycards', 'tests', 'days', 'meta', 'qa', 'hints'];   // qa: 물어본 것과 답, 카드나 문제마다 하나. hints: Claude가 만들어 준 단계별 힌트
 const D = {}, onServer = {}, synced = new Set();
 const C = { db: undefined, assets: undefined, sample: undefined, maxImg: 0, err: '', late: false };   // undefined 확인 중, null 없음
 let pend = LS.get('pend', []);
@@ -285,12 +286,14 @@ function rateCard(key, good) {
   put('cards', key, { first: d.first || t, last: t, p: s, s, due, n: (d.n || 0) + 1 });
   return due;
 }
-function rateProb(key, score) {
+/* hr: 이번에 본 힌트의 몫(0~1). 절반 넘게 보고 풀었으면 점수와 상관없이 내일 다시, 조금 봤으면 간격을 늘리지 않는다 */
+function rateProb(key, score, hr = 0) {
   const t = today(), d = D.review.get(key);
-  if (score < PASS) { put('review', key, { from: d?.from || t, last: t, s: 0, due: addDays(t, 1), done: false, score }); return addDays(t, 1); }
+  if (score < PASS || hr > .5) { put('review', key, { from: d?.from || t, last: t, s: 0, due: addDays(t, 1), done: false, score, aid: score >= PASS }); return addDays(t, 1); }
+  if (hr > 0 && (!d || d.done)) { put('review', key, { from: t, last: t, s: 1, due: addDays(t, STEP_PROB[1]), done: false, score, aid: true }); return addDays(t, STEP_PROB[1]); }
   if (!d || d.done) return null;
-  const s = d.last === t && d.from !== t ? d.s : d.s + 1;
+  const s = hr > 0 || (d.last === t && d.from !== t) ? d.s : d.s + 1;
   if (s >= STEP_PROB.length) { put('review', key, { last: t, done: true, score }); return null; }
-  put('review', key, { last: t, s, due: addDays(t, STEP_PROB[s]), score });
+  put('review', key, { last: t, s, due: addDays(t, STEP_PROB[s]), score, aid: hr > 0 });
   return addDays(t, STEP_PROB[s]);
 }

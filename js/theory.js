@@ -5,13 +5,19 @@ const mineCard = id => { const d = D.mycards.get(id); return d ? { key: 'my_' + 
 const cardOf = key => CARD.get(key) || (key?.startsWith('my_') ? mineCard(key.slice(3)) : null);
 const S = { rev: {}, cover: {}, quiz: {}, ask: {}, g: {}, flow: '', theory: '', pf: { c: '', set: 'core', st: '', q: '', n: 60 } };
 
+/* 이론 화면 맨 위의 갈래 */
+function theoryTabs(c) {
+  const part = PARTS.findIndex(p => p[1].includes(c));
+  const chip = (href, on, s) => `<a class="chip" href="#theory/${href}"${on ? ' aria-current="true"' : ''}>${esc(s)}</a>`;
+  return `<div class="slide" style="margin-top:16px">
+    ${PARTS.map((p, i) => chip(i === part ? c : p[1].find(x => !chDone(x)) || p[1][0], i === part, p[0])).join('')}${chip(c[0] === 'W' ? c : 'W1', c[0] === 'W', '1교시 용어')}${chip('calc', c === 'calc', '계산기')}${chip('my', c === 'my', '내 카드')}</div>`;
+}
 function vTheory(arg) {
+  if (arg === 'calc') return vCalcTips();
   const c = arg && (CH[arg] || TERM_GROUPS[arg] || arg === 'my') ? arg : S.theory || curCh();
   S.theory = c;
   const terms = Object.keys(TERM_GROUPS), part = PARTS.findIndex(p => p[1].includes(c));
-  const chip = (href, on, s) => `<a class="chip" href="#theory/${href}"${on ? ' aria-current="true"' : ''}>${esc(s)}</a>`;
-  let out = `<div class="pad"><h1>이론</h1><div class="slide" style="margin-top:16px">
-    ${PARTS.map((p, i) => chip(i === part ? c : p[1].find(x => !chDone(x)) || p[1][0], i === part, p[0])).join('')}${chip(c[0] === 'W' ? c : 'W1', c[0] === 'W', '1교시 용어')}${chip('my', c === 'my', '내 카드')}</div>`;
+  let out = `<div class="pad"><h1>이론</h1>${theoryTabs(c)}`;
   if (c !== 'my') {
     const list = c[0] === 'W' ? terms : PARTS[part][1];
     out += `<div class="slide" style="margin-top:6px">${list.map(x => `<a class="chip" href="#theory/${x}"${x === c ? ' aria-current="true"' : ''}>${esc(chName(x))}</a>`).join('')}</div>`;
@@ -28,6 +34,21 @@ function vTheory(arg) {
   if (CH[c]) out += `<div class="btns" style="margin-top:22px">${isCur ? '' : `<button class="btn" data-a="setcur" data-v="${c}">오늘 할 일을 이 단원으로 바꾸기</button>`}
     <a class="btn" href="#problems/${c}">이 단원 문제 보기</a>${c === '4-4' ? '' : `<a class="btn" href="#test/${c}">단원 시험 보기</a>`}</div>`;
   return out + '</section></div>';
+}
+
+/* 계산기 팁: TI-Nspire CX II를 시험장에서처럼 쓰는 법. 「계산기에 넣기」는 앱의 계산기에 그 식을 넣어 준다 */
+const keyTxt = s => esc(s).replace(/\[\[(.+?)\]\]/g, '<kbd>$1</kbd>').replace(/`(.+?)`/g, '<code>$1</code>');
+const tryRows = l => `<ul class="kin">${l.map(([e, r, n]) => `<li><code>${esc(e)}</code><span class="res num">${esc(r)}</span>${n ? `<span class="sm mu">${esc(n)}</span>` : ''}<button class="chip" data-a="calcput" data-v="${esc(e)}">계산기에 넣기</button></li>`).join('')}</ul>`;
+function vCalcTips() {
+  const G = typeof CALC_GUIDE === 'object' ? CALC_GUIDE : [];
+  return `<div class="pad"><h1>이론</h1>${theoryTabs('calc')}
+    <section class="sec"><div class="top"><h2>계산기 빨리 쓰기</h2><span class="mu">TI-Nspire CX II</span></div>
+      <p class="lead" style="margin:0;max-width:40em">시험장에서 쓰는 순서대로 모았습니다. 「계산기에 넣기」를 누르면 앱의 계산기에 식이 들어갑니다. 같은 식을 실제 계산기에도 넣어 보며 손에 익히세요.</p>
+      <div class="btns" style="margin-top:16px"><button class="btn p" data-a="calc">${ico('calc')}계산기 열기</button></div>
+      <p class="tip" style="margin-top:16px">글쇠 이름과 함수 쓰는 법은 TI의 설명서를 따랐습니다. <b>menu 뒤의 번호</b>는 CX II(CAS가 아닌 기종) 기준이고 OS 버전에 따라 다를 수 있으니, 기기 화면에서 한 번 확인해 두세요. CX II CAS의 번호는 계산기의 menu 화면에 함께 적어 두었습니다.</p>
+      <div class="slide" style="margin-top:14px">${G.map((s, i) => `<button class="chip" data-a="calcsec" data-v="${i}">${esc(s.h)}</button>`).join('')}</div></section>
+    ${G.map((s, i) => `<section class="sec" id="ct${i}"><h2>${esc(s.h)}</h2><div class="ctips">${s.tips.map(t => `<article><h3>${esc(t.t)}</h3>${t.p.map(p => `<p>${keyTxt(p)}</p>`).join('')}${t.try?.length ? `<p class="sm mu" style="margin-top:12px">해 보기${t.try.length > 1 ? ' · 위에서부터 차례로 넣습니다' : ''}</p>${tryRows(t.try)}` : ''}</article>`).join('')}</div></section>`).join('')}
+    <p class="sm mu" style="margin-top:28px">참고한 설명서: ${(typeof CALC_SOURCES === 'object' ? CALC_SOURCES : []).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(', ')}</p></div>`;
 }
 
 function vCard(key) {

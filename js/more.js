@@ -11,9 +11,9 @@ function vWrong(arg) {
   for (const a of D.attempts.values()) if (a.score < PASS && a.day > since && cnt[a.cause] !== undefined) cnt[a.cause]++;
   const top_ = Math.max(...Object.values(cnt)), worst = CAUSES.filter(c => top_ && cnt[c] === top_);
   let out = `<div class="pad"><h1>오답</h1>${tabs}`;
-  if (!l.length && !fixed) return out + `<p class="lead" style="max-width:36em;margin-top:18px">${PASS}점을 넘기지 못한 문제가 여기에 모입니다. 1일, 3일, 7일, 14일, 30일 뒤에 다시 나오고, 다섯 번 모두 통과하면 목록에서 빠집니다.</p></div>`;
-  const row = x => probRow(x.k, false, `<span class="st num">${first.has(x.k) ? '' : x.due <= t ? '다음 차례' : kWhen(x.due)}<span class="pips" role="img" aria-label="다섯 번 가운데 ${x.s}번 통과">${'<i class="on"></i>'.repeat(x.s)}${'<i></i>'.repeat(STEP_PROB.length - x.s)}</span></span>`);
-  out += `<p class="lead" style="max-width:36em;margin-top:18px">다시 볼 문제 ${l.length}개${fixed ? `, 완전히 익힌 문제 ${fixed}개` : ''}. 통과할 때마다 점이 하나씩 차고, 다섯 개가 차면 목록에서 빠집니다.</p>`;
+  if (!l.length && !fixed) return out + `<p class="lead" style="max-width:36em;margin-top:18px">${PASS}점을 넘기지 못한 문제와 힌트를 보고 푼 문제가 여기에 모입니다. 1일, 3일, 7일, 14일, 30일 뒤에 다시 나오고, 힌트 없이 다섯 번 통과하면 목록에서 빠집니다.</p></div>`;
+  const row = x => probRow(x.k, false, `<span class="st num">${x.aid ? '힌트 보고 풂 ' : ''}${first.has(x.k) ? '' : x.due <= t ? '다음 차례' : kWhen(x.due)}<span class="pips" role="img" aria-label="다섯 번 가운데 ${x.s}번 통과">${'<i class="on"></i>'.repeat(x.s)}${'<i></i>'.repeat(STEP_PROB.length - x.s)}</span></span>`);
+  out += `<p class="lead" style="max-width:36em;margin-top:18px">다시 볼 문제 ${l.length}개${fixed ? `, 완전히 익힌 문제 ${fixed}개` : ''}. 힌트 없이 통과할 때마다 점이 하나씩 차고, 다섯 개가 차면 목록에서 빠집니다.</p>`;
   if (now.length) out += `<section class="sec"><h2>오늘 다시 풀 문제</h2><ul class="rows">${now.map(row).join('')}</ul></section>`;
   if (top_) out += `<section class="sec"><h2>최근 30일 동안 놓친 까닭</h2><ul class="cause">${CAUSES.map(c => `<li><span>${c}</span><span class="bar"><i style="width:${cnt[c] / top_ * 100}%"></i></span><span class="num mu">${cnt[c]}번</span></li>`).join('')}</ul><p style="margin-top:14px">${CAUSE_TIP[worst[0]]}</p></section>`;
   if (later.length) out += `<section class="sec"><h2>다음에 나올 문제</h2><ul class="rows">${later.map(row).join('')}</ul></section>`;
