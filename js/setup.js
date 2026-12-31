@@ -66,17 +66,17 @@ function linked(cfg, st, x) {
 function claudeBox(cfg, x) {
   const m = D.meta.get('ai-' + today().slice(0, 7)), opt = (v, s) => `<option value="${v}"${v === cfg.model ? ' selected' : ''}>${s}</option>`;
   let o = `<section class="blk"><h2>Claude에게 채점받기</h2>`;
-  if (cfg.key) return o + `<p>키가 들어 있습니다. 답안 사진 채점, 사진 읽기, 물어보기를 쓸 수 있습니다.</p>
+  if (cfg.key) return o + `<p>키가 들어 있습니다. 답안 채점, 풀이와 카드에 대해 물어보기, 사진 읽기를 쓸 수 있습니다.</p>
     <p style="margin-top:8px">${m ? `이번 달에 ${m.n}번 물었고 약 ${m.usd < 1 ? m.usd.toFixed(2) : m.usd.toFixed(1)}달러를 썼습니다.` : '이번 달에는 아직 쓰지 않았습니다.'} ${out_('https://platform.claude.com/', '남은 크레딧 보기', '')}</p>
     <label class="field"><span>모델</span><select data-pick="model">${opt('claude-opus-5-6', 'Claude Opus 5.6 (가장 꼼꼼함)')}${opt('claude-sonnet-5-6', 'Claude Sonnet 5.6 (요금이 절반)')}</select></label>
     <p style="margin-top:14px"><button class="btn" data-a="forget">키 지우기</button></p></section>`;
-  return o + `<p>API 키를 넣으면 답안 사진을 채점받고, 카드에서 물어볼 수 있습니다. 한 문제에 0.2달러 안팎이 듭니다. 키가 없으면 풀이를 보며 직접 채점합니다.</p>
+  return o + `<p>API 키를 넣으면 쓴 답안을 채점받고, 풀이와 카드에 대해 물으면 앱 안에서 바로 답을 받습니다. 채점은 한 문제에 0.2달러 안팎, 질문은 한 번에 0.1달러 안팎이 듭니다. 키가 없으면 풀이를 보며 직접 채점하고, 질문은 Claude 앱으로 넘깁니다.</p>
     <ol class="steps"><li>Max 요금제라면 ${out_('https://support.claude.com/en/articles/17154008', '매달 나오는 API 크레딧', '')}을 먼저 연결합니다. 그 안에서는 따로 돈이 들지 않습니다.</li>
     <li>${out_('https://platform.claude.com/keys/api-keys', 'Claude Console에서 키 만들기')}</li><li>만든 키를 복사해 여기에 붙여 넣습니다.</li></ol>
     <label class="field"><span>API 키</span>${secret('key', x.key, 'sk-ant-로 시작합니다')}</label>
     ${x.kerr ? `<p class="err" role="alert" style="margin-top:14px">${esc(x.kerr)}</p>` : ''}
     <p style="margin-top:16px"><button class="btn" data-a="usekey"${x.run === 'key' ? ' disabled' : ''}>${x.run === 'key' ? '키를 확인하는 중' : '키 넣기'}</button></p>
-    <p class="sm mu" style="margin-top:12px">키는 이 기기에만 저장되고, Claude에게 물을 때만 씁니다. 채점에 보낸 사진과 글은 Anthropic 서버에 30일 동안 남습니다.</p></section>`;
+    <p class="sm mu" style="margin-top:12px">키는 이 기기에만 저장되고, Claude에게 물을 때만 씁니다. 채점과 질문에 보낸 그림과 글은 Anthropic 서버에 30일 동안 남습니다.</p></section>`;
 }
 
 const SETUP = {
@@ -95,7 +95,7 @@ const SETUP = {
   async usekey() {
     const x = S.set, key = x.key.trim(); x.kerr = key ? '' : '키를 붙여 넣어 주세요.'; if (!key) return changed();
     x.run = 'key'; changed();
-    try { await home.useKey(key); x.key = ''; toast('키를 넣었습니다. 이제 답안 사진을 채점받을 수 있습니다.'); }
+    try { await home.useKey(key); x.key = ''; toast('키를 넣었습니다. 이제 답안을 채점받고 풀이에 대해 물어볼 수 있습니다.'); }
     catch (e) { x.kerr = e.code === 'bad_key' ? '키가 맞지 않습니다. 복사한 키를 처음부터 끝까지 붙여 넣었는지 확인해 주세요.' : aiSays(e); }
     x.run = ''; changed();
   },

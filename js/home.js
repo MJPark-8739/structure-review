@@ -200,11 +200,13 @@ window.HOME = (() => {
     if (e instanceof Anthropic.APIError) return { code: e.status === 402 || /credit balance/i.test(e.message) ? 'no_credit' : e.status >= 500 ? 'overloaded' : 'rejected' };
     return { code: 'unavailable' };
   };
-  async function call(prompt, { images = [], schema, effort = 'medium', onText, signal } = {}) {
+  /* head: 이어 묻는 동안 바뀌지 않는 앞부분. 그림과 함께 캐시에 두어 다음 질문부터 싸고 빠르게 읽는다 */
+  async function call(prompt, { images = [], head, schema, effort = 'medium', onText, signal } = {}) {
     let text = '';
     try {
       const c = await client(cfg.key), content = [];
       for (const b of images) content.push({ type: 'image', source: { type: 'base64', media_type: b.type, data: bytes64(await b.arrayBuffer()) } });
+      if (head) content.push({ type: 'text', text: head, cache_control: { type: 'ephemeral' } });
       content.push({ type: 'text', text: prompt });
       const s = c.beta.messages.stream({
         model: cfg.model, max_tokens: 32000, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
@@ -212,7 +214,7 @@ window.HOME = (() => {
       }, { signal });
       if (onText) s.on('text', d => { text += d; onText({ text, delta: d }); });
       const m = await s.finalMessage(), [i, o] = COST[cfg.model] || COST['claude-opus-5-6'], u = m.usage, k = 'ai-' + today().slice(0, 7), was = D.meta.get(k) || {};
-      put('meta', k, { n: (was.n || 0) + 1, usd: +((was.usd || 0) + (u.input_tokens * i + u.output_tokens * o) / 1e6).toFixed(4) });
+      put('meta', k, { n: (was.n || 0) + 1, usd: +((was.usd || 0) + ((u.input_tokens + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * .05) * i + u.output_tokens * o) / 1e6).toFixed(4) });
       if (m.stop_reason === 'refusal') throw { code: 'refused' };
       if (m.stop_reason !== 'end_turn') throw { code: 'empty_completion' };
       const from = m.content.findLastIndex(b => b.type === 'fallback') + 1, say = m.content.slice(from).filter(b => b.type === 'text').map(b => b.text);
@@ -295,7 +297,7 @@ window.HOME = (() => {
     navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).then(r => { me.sw = r; }).catch(() => {});
     /* 막 연 참에 새 버전이 들어왔으면 바로 새 화면으로 바꾼다. 쓰는 중이면 알려만 주고, 누르거나 다음에 열 때 바뀐다 */
     let had = !!navigator.serviceWorker?.controller;
-    const idle = () => !typing() && !S.reg?.imgs.length && !S.rc?.imgs.length && !Object.values(S.g).some(g => g.files?.length || g.phase === 'run' || g.phase === 'edit');
+    const idle = () => !typing() && !PEN.on() && !S.reg?.imgs.length && !S.rc?.imgs.length && !Object.values(S.g).some(g => g.files?.length || g.phase === 'run' || g.phase === 'edit');
     addEventListener('pointerdown', () => { touched = true; }, true);
     navigator.serviceWorker?.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (!touched && Date.now() - seen < 15000 && idle()) location.reload(); else { st.newer = true; changed(); } });
   }

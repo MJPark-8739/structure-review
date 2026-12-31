@@ -46,7 +46,7 @@ function vCard(key) {
   const pic = `<div class="c1">${fig}${k.term ? `<p class="sm mu" style="margin-top:10px">답안에는 이 그림을 손으로 그려 넣습니다.</p>` : ''}</div>`;
   let sub = '';
   if (k.q) sub = quizBox(key, k.q);
-  if (k.term) sub = `<h2>답안 써 보기</h2><p>종이에 10분 동안 정의, 그림, 키워드를 써 보고 사진으로 채점받을 수 있습니다.</p><p style="margin-top:12px"><a class="btn" href="#solve/${esc(key)}">10분 답안 쓰기</a></p>`;
+  if (k.term) sub = `<h2>답안 써 보기</h2><p>펜으로 10분 동안 정의, 그림, 키워드를 써 보고 채점받을 수 있습니다.</p><p style="margin-top:12px"><a class="btn" href="#solve/${esc(key)}">10분 답안 쓰기</a></p>`;
   const left = `<div class="left">${pic}${sub ? `<section class="c3">${sub}</section>` : ''}</div>`;
 
   let r = `<div class="c2"><p class="mu">${esc(chName(k.c))}${i >= 0 ? ` · ${list.length}장 가운데 ${i + 1}번째` : ''}</p><h1 style="margin-top:2px">${esc(k.t)}</h1>${k.e ? `<p class="mu">${esc(k.e)}</p>` : ''}${due ? `<p class="tip" style="margin-top:14px">복습할 카드입니다. 뜻을 먼저 떠올려 본 다음 눌러서 확인하세요.</p>` : ''}
@@ -55,8 +55,8 @@ function vCard(key) {
     <ul class="keys" style="margin-top:4px">${k.k.map((q, n) => `<li><b>${sx(q[0])}</b><span>${hide('k' + n, '눌러서 확인', sx(q[1]))}</span></li>`).join('')}</ul></section>`;
   if (k.f?.length) r += `<section class="blk"><h2>공식</h2><div class="eqs">${cov && !rev.has('f') ? `<button class="btn" data-a="reveal" data-v="f" data-k="${esc(key)}">공식 보기</button>` : k.f.map(f => `<div>${tex(f, true)}</div>`).join('')}</div>${k.p && SHEET(k.p) ? `<button class="btn t" data-a="zoom" data-v="${SHEET(k.p)}" data-ink="1">정석 공식 요약 ${k.p}쪽 보기</button>` : ''}</section>`;
   if (k.x) r += `<div class="tip"><h3>시험에서는</h3><p>${sx(k.x)}</p></div>`;
-  if (C.sample) r += `<section class="blk" id="ask">${askBox(key)}</section>`;
-  r += keptBox(key, d.qa);
+  const box = askBox(key); if (box) r += `<section class="blk" id="ask">${box}</section>`;
+  r += keptBox(key);
   r += `<label class="field"><span>메모</span><textarea data-memo="${esc(key)}" rows="3" placeholder="헷갈리는 점이나 나만의 암기법">${esc(d.memo || '')}</textarea></label>`;
   if (k.mine) r += `<p style="margin-top:16px"><button class="btn t" data-a="delcard" data-v="${esc(k.id)}">${S.del === key ? '한 번 더 누르면 지웁니다' : '이 카드 지우기'}</button></p>`;
   const ng = kWhen(addDays(today(), 1)), ok = kWhen(nextDue(d));
@@ -74,30 +74,35 @@ function quizBox(key, q) {
   }).join('')}</div>${z.pick == null ? '' : `<p class="why" role="status"><b>${z.pick === 0 ? '맞았습니다.' : '틀렸습니다.'}</b> ${sx(q.e)}</p>`}`;
 }
 
-/* 물어보기 */
+/* 물어보기: 카드는 카드 내용으로, 문제는 문제와 풀이 그림으로 묻는다. 답은 저절로 남는다.
+   Claude 키가 없으면 같은 질문을 Claude 앱으로 넘긴다 */
 const QUICK = ['더 쉽게 설명해 줘', '숫자를 넣은 예제로 보여 줘', '시험 답안에는 어떻게 써?'];
+const QUICK_SOL = ['이 풀이에 쓰인 이론을 설명해 줘', '풀이를 한 줄씩 쉽게 풀어 줘', '왜 이 방법으로 푸는지 알려 줘'];
+const qaOf = key => D.qa.get(key)?.l || [];
 function askBox(key) {
-  if (!C.sample) return '';
-  const a = S.ask[key] || {};
-  return `<h2>이해가 안 되면 물어보기</h2>
-    <div class="chips" style="margin:4px 0 12px">${QUICK.map(q => `<button class="chip" data-a="ask" data-v="${esc(q)}" data-k="${esc(key)}"${a.run ? ' disabled' : ''}>${esc(q)}</button>`).join('')}</div>
-    <div class="ask"><input type="text" enterkeyhint="send" aria-label="물어볼 내용" placeholder="예: 왜 단부 모멘트가 더 커?" autocomplete="off" value="${esc(a.typed || '')}" data-typed="${esc(key)}"><button class="btn p" data-a="asksend"${a.run ? ' disabled' : ''}>묻기</button></div>
-    <div id="askout">${askOut(key)}</div>`;
+  const k = cardOf(key), it = k ? null : itemOf(key), ai = !!C.sample; if (!(k || it) || (!ai && !home)) return '';
+  const a = S.ask[key] || {}, off = a.run ? ' disabled' : '';
+  return `<h2>${k ? '이해가 안 되면 물어보기' : '풀이에 대해 물어보기'}</h2>
+    ${ai ? '' : `<p class="mu">질문을 고르거나 적으면 ${k ? '카드 내용과 함께' : '문제와 풀이 그림을 붙여'} Claude 앱으로 넘깁니다.</p>`}
+    <div class="chips" style="margin:${ai ? 4 : 10}px 0 12px">${(k ? QUICK : QUICK_SOL).map(q => `<button class="chip" data-a="ask" data-v="${esc(q)}" data-k="${esc(key)}"${off}>${esc(q)}</button>`).join('')}</div>
+    <div class="ask"><input type="text" enterkeyhint="send" aria-label="물어볼 내용" placeholder="${k ? '예: 왜 단부 모멘트가 더 커?' : '예: 여기서 왜 이 식을 써?'}" autocomplete="off" value="${esc(a.typed || '')}" data-typed="${esc(key)}"><button class="btn p" data-a="asksend"${off}>${ai ? '묻기' : ico('share') + '보내기'}</button></div>
+    ${ai ? `<div id="askout">${askOut(key)}</div>` : `<p class="sm mu" style="margin-top:10px">${k ? '공유 창에서 Claude를 고르면 새 대화에 질문이 들어갑니다. 공유 창에 Claude가 없으면' : '공유 창에서 Claude를 고르면 그림과 질문이 새 대화로 넘어갑니다. 질문은 복사도 해 두니 입력 칸이 비어 있으면 붙여 넣어 주세요. 공유 창에 Claude가 없으면 거기서 이미지 저장을 고른 다음'} <a href="https://claude.ai/new" target="_blank" rel="noopener" data-a="asklink" data-k="${esc(key)}">질문을 복사하고 Claude 열기</a>를 ${k ? '눌러 주세요.' : '눌러, 저장한 그림을 붙여 주세요.'} 이 앱 안에서 바로 답을 받으려면 <a href="#setup">설정</a>에서 Claude 키를 넣으면 됩니다.</p>`}`;
 }
-/* 저장해 둔 답은 Claude를 쓸 수 없는 화면에서도 보인다 */
-const keptBox = (key, l) => l?.length ? `<section class="blk"><h2>저장한 답</h2><ul class="rows">${l.map((x, i) => `<li><details data-id="${esc(key)}.${x.id}"${S.open?.has(key + '.' + x.id) ? ' open' : ''}><summary class="row" style="cursor:pointer;min-height:56px"><span class="b"><h3>${esc(x.q)}</h3></span></summary><div class="md" style="padding:4px 0 14px">${md(x.a)}<p><button class="btn t" data-a="askdrop" data-v="${i}" data-k="${esc(key)}">지우기</button></p></div></details></li>`).join('')}</ul></section>` : '';
+const relBtns = l => { l = (l || []).filter(c => CARD.has(c)); return l.length ? `<div class="btns" style="margin-top:12px">${l.map(c => `<a class="btn" href="#card/${esc(c)}">${esc(CARD.get(c).t)} 카드 보기</a>`).join('')}</div>` : ''; };
+/* 지난 질문과 답. Claude를 쓸 수 없는 화면에서도 보인다. 지금 위에 보이는 답은 뺀다 */
+function keptBox(key) {
+  const now = S.ask[key]?.id, l = qaOf(key).filter(x => x.id !== now);
+  return l.length ? `<section class="blk"><h2>지난 질문과 답</h2><ul class="rows">${l.map(x => `<li><details data-id="${esc(key)}.${esc(x.id)}"${S.open?.has(key + '.' + x.id) ? ' open' : ''}><summary class="row" style="cursor:pointer;min-height:56px"><span class="b"><h3>${esc(x.q)}</h3></span></summary><div class="md" style="padding:4px 0 14px">${md(x.a)}${relBtns(x.rel)}<p><button class="btn t" data-a="askdrop" data-v="${esc(x.id)}" data-k="${esc(key)}">지우기</button></p></div></details></li>`).join('')}</ul></section>` : '';
+}
 function askOut(key) {
   const a = S.ask[key]; if (!a?.q) return '';
-  return `<p style="margin-top:16px"><b>${esc(a.q)}</b></p><div class="md" aria-live="polite">${a.text ? md(a.text) : ''}</div>
-    ${a.run ? `<div class="busy"><i></i><span>${a.text ? '이어서 쓰고 있습니다.' : '생각하고 있습니다. 1분쯤 걸릴 수 있습니다.'}</span><button class="btn t" data-a="askstop" data-k="${esc(key)}">그만두기</button></div>` : ''}
+  return `<p style="margin-top:16px"><b>${esc(a.q)}</b></p><div class="md" aria-live="polite">${a.text ? md(a.text) : ''}</div>${a.run ? '' : relBtns(a.rel)}
+    ${a.run ? `<div class="busy"><i></i><span>${a.text ? '이어서 쓰고 있습니다.' : a.pics ? '문제와 풀이를 읽고 있습니다. 1분쯤 걸릴 수 있습니다.' : '생각하고 있습니다. 1분쯤 걸릴 수 있습니다.'}</span><button class="btn t" data-a="askstop" data-k="${esc(key)}">그만두기</button></div>` : ''}
     ${a.err ? `<p class="err" style="margin-top:10px">${esc(a.err)}</p>` : ''}
-    ${!a.run && a.text ? `<p style="margin-top:12px"><button class="btn" data-a="askkeep" data-k="${esc(key)}"${a.kept ? ' disabled' : ''}>${a.kept ? '저장했습니다' : '이 답 저장하기'}</button></p>` : ''}`;
+    ${!a.run && a.id ? `<p class="sm mu" style="margin-top:10px">이 답은 저장했습니다. 이어서 더 물어볼 수 있습니다.</p>` : ''}`;
 }
-async function ask(key, q) {
-  const k = cardOf(key); q = q.trim(); if (!k || !q || S.ask[key]?.run) return;
-  const a = S.ask[key] = { q, run: true, text: '', ctl: new AbortController() };
-  changed();
-  const prompt = `건축구조기술사 필기시험을 준비하는 사람이 이론 카드를 보다가 질문했다. 카드 내용을 바탕으로 한국어 존댓말로 답한다.
+const talk = prev => prev.length ? `앞서 나눈 문답\n${prev.map(([a, b]) => `질문: ${a}\n답: ${b}`).join('\n\n')}\n\n` : '';
+const cardPrompt = (k, q, prev) => `건축구조기술사 필기시험을 준비하는 사람이 이론 카드를 보다가 질문했다. 카드 내용을 바탕으로 한국어 존댓말로 답한다.
 - 핵심부터 말하고, 전체 400자 안팎으로 짧게 쓴다. 필요하면 짧은 목록을 쓴다.
 - 수식은 $...$ 안에 LaTeX로 쓴다. 제목 표시(#)와 표는 쓰지 않는다.
 - 설계기준의 숫자나 조항은 확실하지 않으면 "기준에서 확인이 필요하다"고 쓴다.
@@ -108,12 +113,25 @@ async function ask(key, q) {
 ${k.f?.length ? '공식: ' + k.f.join(' ; ') : ''}
 ${k.x ? '시험에서는: ' + k.x : ''}
 
-질문: ${q}`;
+${talk(prev)}질문: ${q}`;
+/* 답의 맨 끝 "관련 카드: 번호, 번호" 줄은 떼어 단추로 보여 준다 */
+function cutRel(s) {
+  const m = s.match(/\n[^\n가-힣]*관련 카드\s*[:：]([^\n]*)\s*$/); if (!m) return [s, []];
+  return [s.slice(0, m.index).trimEnd(), (m[1].match(/[A-Za-z0-9_-]+/g) || []).filter(x => CARD.has(x)).slice(0, 2)];
+}
+async function ask(key, q) {
+  q = (q || '').trim(); const k = cardOf(key), it = k ? null : itemOf(key); if (!(k || it) || !q || S.ask[key]?.run) return;
+  if (!C.sample) { askOutside(key, q); return; }
+  const was = S.ask[key], prev = [...(was?.prev || []), ...(was?.id ? [[was.q, was.text]] : [])].slice(-3);   // 이어 묻는 질문에는 앞의 문답을 함께 보낸다
+  const a = S.ask[key] = { q, run: true, text: '', ctl: new AbortController(), prev, pics: !k };
+  changed();
   const paint = () => { const o = $('#askout'); if (o && route().arg === key) o.innerHTML = askOut(key); };
   try {
-    const { text } = await C.sample(prompt, { cache: false, signal: a.ctl.signal, onText: ({ text }) => { a.text = text; paint(); } });
-    a.text = text;
-  } catch (e) { a.text = e?.text || ''; a.err = aiSays(e); }
+    const p = k ? { prompt: cardPrompt(k, q, prev) } : await solPrompt(it, q, prev), merged = !home && p.head;
+    const { text } = await C.sample(merged ? `${p.head}\n\n${p.prompt}` : p.prompt, { images: p.images, head: merged ? undefined : p.head, cache: false, signal: a.ctl.signal, onText: ({ text }) => { a.text = cutRel(text)[0]; paint(); } });
+    [a.text, a.rel] = cutRel(text);
+    if (a.text) { a.id = uid(); put('qa', key, { l: [{ id: a.id, q, a: a.text.slice(0, 6000), rel: a.rel, at: Date.now() }, ...qaOf(key)].slice(0, 12) }); }
+  } catch (e) { a.text = cutRel(e?.text || '')[0]; a.err = e?.code ? aiSays(e) : '문제나 풀이 그림을 불러오지 못했습니다. 한 번 더 눌러 주세요.'; }
   a.run = false; changed();
 }
 /* Claude가 쓴 글: 모두 글자로 바꾼 다음 문단, 목록, 굵은 글씨, 수식만 살린다 */

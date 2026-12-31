@@ -19,6 +19,8 @@ main { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
 #toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 .zoom { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
 body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
+.pen-bar { padding-top: calc(6px + env(safe-area-inset-top, 0px)); padding-inline: calc(12px + env(safe-area-inset-left, 0px)) calc(12px + env(safe-area-inset-right, 0px)); }
+.pen-paper { padding-bottom: calc(40vh + env(safe-area-inset-bottom, 0px)); }
 @media (min-width: 900px) {
   main { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
   .dock { bottom: 0; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }

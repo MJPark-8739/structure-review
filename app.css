@@ -239,6 +239,75 @@ select { appearance: none; -webkit-appearance: none; padding-right: 40px; backgr
 .cause { display: grid; gap: 10px; max-width: 520px; }
 .cause li { display: grid; grid-template-columns: 3em 1fr 3em; gap: 12px; align-items: center; }
 
+/* 펜으로 쓰기: 위에 도구 줄, 왼쪽에 문제나 풀이, 오른쪽에 답안지 */
+html.pen-on, html.pen-on body { overflow: hidden; overscroll-behavior: none; }
+.pen { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; background: var(--ti); color: var(--st); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pen[hidden] { display: none; }
+.pen-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px; background: var(--bg); border-bottom: 1px solid var(--ln); touch-action: manipulation; }
+.pen-bar .btn { flex: none; min-height: 44px; padding: 8px 16px; }
+.pen-bar .btn.t { padding-inline: 2px 8px; }
+.pen-name { flex: 0 1 auto; min-width: 0; max-width: 34vw; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pen-clock { flex: none; display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 0 8px; border-radius: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pen-clock output { font-size: 24px; line-height: 44px; font-weight: 600; letter-spacing: -.01em; }
+.pen-clock output.over { color: var(--ld); }
+.pen-run { color: var(--ld); font-weight: 600; font-size: 14px; }
+.pen-tools { display: flex; align-items: center; gap: 2px; min-width: 0; margin-inline: auto; overflow-x: auto; scrollbar-width: none; }
+.pen-tools::-webkit-scrollbar { display: none; }
+.pen-tools > i { flex: none; width: 1px; height: 24px; margin: 0 6px; background: var(--ln); }
+.pen-b { flex: none; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; color: var(--st); }
+.pen-b svg { width: 24px; height: 24px; }
+.pen-b[aria-pressed="true"] { background: var(--bf); color: var(--rs); }
+.pen-b[disabled] { opacity: .32; cursor: default; }
+.pen-b b { display: block; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(128, 128, 128, .55); }
+.pen-b b.w { border-radius: 3px; background: currentColor; box-shadow: none; }
+.pen-more { position: relative; flex: none; }
+.pen-more > summary { cursor: pointer; }
+.pen-more > summary::after { display: none; }
+.pen-more > summary svg { stroke-width: 3.4; }
+.pen-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 3; min-width: 236px; padding: 6px; display: grid; border-radius: 14px; background: var(--bg); border: 1px solid var(--ln); box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
+.pen-menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 14px; border-radius: 10px; font-weight: 500; }
+.pen-menu button[aria-pressed="true"] { color: var(--rs); font-weight: 600; }
+.pen-menu button[aria-pressed="true"]::after { content: "켜짐"; font-size: 14px; }
+.pen-body { flex: 1; min-height: 0; display: flex; }
+.pen-side { flex: 0 0 40%; max-width: 560px; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y; padding: 16px 18px 28px; background: var(--bg); border-right: 1px solid var(--ln); }
+.pen.wide .pen-side { display: none; }
+.pen-side .pic { width: 100%; margin-bottom: 12px; border: 1px solid var(--ln); border-radius: 10px; background: #fff; cursor: zoom-in; }
+.pen-side.big .pic { width: 190%; max-width: none; cursor: zoom-out; }
+.pen-paper { flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: none; padding: 14px 14px 40vh; outline: none; }
+.pen-paper * { touch-action: none; }
+.pen-page { position: relative; width: 100%; max-width: 900px; margin: 0 auto 14px; aspect-ratio: 1000 / 1414; overflow: hidden; background: #fff; border-radius: 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .16); cursor: crosshair; }
+.pen-page > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pen-live { pointer-events: none; }
+.pen-no { position: absolute; right: 12px; bottom: 5px; font-size: 13px; line-height: 1.4; color: #8a90a0; pointer-events: none; }
+.pen[data-tool="erase"] .pen-page { cursor: cell; }
+@media (min-width: 1100px) { .pen-bar { flex-wrap: nowrap; } .pen-tools { flex: none; } }
+@media (max-width: 1099px) {
+  .pen-name { flex: 1 1 0; max-width: none; }
+  .pen-tools { order: 9; flex: 1 1 100%; margin: 0; }
+  .pen-tools > :first-child { margin-left: auto; }
+  .pen-tools > :last-child { margin-right: auto; }
+  .pen-more { margin-left: auto; }
+}
+@media (max-width: 640px) {
+  .pen-bar { padding-inline: 8px; gap: 4px; }
+  .pen-bar .btn { padding-inline: 12px; }
+  .pen-bar [data-p=close] { padding-inline: 4px; }
+  .pen-bar [data-p=close] span, .pen-clock .mu { display: none; }
+  .pen-clock { padding: 0 4px; }
+  .pen-clock output { font-size: 20px; }
+}
+@media (orientation: portrait), (max-width: 760px) {
+  .pen-body { flex-direction: column; }
+  .pen-side { flex: 0 0 auto; max-width: none; max-height: 34%; padding: 12px 14px 16px; border-right: 0; border-bottom: 1px solid var(--ln); }
+}
+
+/* 오답노트 */
+.notes > li { padding: 24px 0 26px; border-bottom: 1px solid var(--ln); }
+.notes h2 { font-size: 20px; }
+.notes h2 a { color: var(--st); }
+.note-g { display: grid; gap: 16px 32px; margin-top: 12px; }
+@media (min-width: 900px) { .note-g { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } }
+
 /* 크게 보기, 알림 */
 dialog { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: var(--bg); color: var(--st); }
 dialog::backdrop { background: var(--bg); }
@@ -256,6 +325,6 @@ body:has(.dock) #toast { bottom: 214px; }
 
 /* 어두운 화면에서는 책 스캔만 뒤집는다 */
 .row .peek:not(.photo) { border-color: #dfe2e9; }
-:root[data-theme="dark"] :is(.scan, .zoom) .ink, :root[data-theme="dark"] .peek:not(.photo) { filter: invert(.91) hue-rotate(180deg); }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.scan, .zoom) .ink, :root:not([data-theme="light"]) .peek:not(.photo) { filter: invert(.91) hue-rotate(180deg); } }
+:root[data-theme="dark"] :is(.scan, .zoom, .pen-side) .ink, :root[data-theme="dark"] .peek:not(.photo) { filter: invert(.91) hue-rotate(180deg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.scan, .zoom, .pen-side) .ink, :root:not([data-theme="light"]) .peek:not(.photo) { filter: invert(.91) hue-rotate(180deg); } }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 3s !important; transition: none !important; } }

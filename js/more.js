@@ -1,19 +1,39 @@
 'use strict';
 /* 오답, 진도, 단원 시험 */
 
-function vWrong() {
+function vWrong(arg) {
+  S.wtab = arg === 'note' ? 'note' : '';
+  const tabs = `<div class="chips" style="margin-top:16px"><a class="chip" href="#wrong"${S.wtab ? '' : ' aria-current="true"'}>다시 풀 문제</a><a class="chip" href="#wrong/note"${S.wtab ? ' aria-current="true"' : ''}>오답노트</a></div>`;
+  if (S.wtab) return vNote(tabs);
   const t = today(), l = [...D.review].filter(([k, d]) => !d.done && itemOf(k)).map(([k, d]) => ({ k, ...d })).sort((a, b) => a.due.localeCompare(b.due));
   const first = new Set(plan().dueP), now = l.filter(x => first.has(x.k)), later = l.filter(x => !first.has(x.k)), fixed = [...D.review.values()].filter(d => d.done).length;
   const since = addDays(t, -30), cnt = Object.fromEntries(CAUSES.map(c => [c, 0]));
   for (const a of D.attempts.values()) if (a.score < PASS && a.day > since && cnt[a.cause] !== undefined) cnt[a.cause]++;
   const top_ = Math.max(...Object.values(cnt)), worst = CAUSES.filter(c => top_ && cnt[c] === top_);
-  let out = `<div class="pad"><h1>오답</h1>`;
-  if (!l.length && !fixed) return out + `<p class="lead" style="max-width:36em">${PASS}점을 넘기지 못한 문제가 여기에 모입니다. 1일, 3일, 7일, 14일, 30일 뒤에 다시 나오고, 다섯 번 모두 통과하면 목록에서 빠집니다.</p></div>`;
+  let out = `<div class="pad"><h1>오답</h1>${tabs}`;
+  if (!l.length && !fixed) return out + `<p class="lead" style="max-width:36em;margin-top:18px">${PASS}점을 넘기지 못한 문제가 여기에 모입니다. 1일, 3일, 7일, 14일, 30일 뒤에 다시 나오고, 다섯 번 모두 통과하면 목록에서 빠집니다.</p></div>`;
   const row = x => probRow(x.k, false, `<span class="st num">${first.has(x.k) ? '' : x.due <= t ? '다음 차례' : kWhen(x.due)}<span class="pips" role="img" aria-label="다섯 번 가운데 ${x.s}번 통과">${'<i class="on"></i>'.repeat(x.s)}${'<i></i>'.repeat(STEP_PROB.length - x.s)}</span></span>`);
-  out += `<p class="lead" style="max-width:36em">다시 볼 문제 ${l.length}개${fixed ? `, 완전히 익힌 문제 ${fixed}개` : ''}. 통과할 때마다 점이 하나씩 차고, 다섯 개가 차면 목록에서 빠집니다.</p>`;
+  out += `<p class="lead" style="max-width:36em;margin-top:18px">다시 볼 문제 ${l.length}개${fixed ? `, 완전히 익힌 문제 ${fixed}개` : ''}. 통과할 때마다 점이 하나씩 차고, 다섯 개가 차면 목록에서 빠집니다.</p>`;
   if (now.length) out += `<section class="sec"><h2>오늘 다시 풀 문제</h2><ul class="rows">${now.map(row).join('')}</ul></section>`;
   if (top_) out += `<section class="sec"><h2>최근 30일 동안 놓친 까닭</h2><ul class="cause">${CAUSES.map(c => `<li><span>${c}</span><span class="bar"><i style="width:${cnt[c] / top_ * 100}%"></i></span><span class="num mu">${cnt[c]}번</span></li>`).join('')}</ul><p style="margin-top:14px">${CAUSE_TIP[worst[0]]}</p></section>`;
   if (later.length) out += `<section class="sec"><h2>다음에 나올 문제</h2><ul class="rows">${later.map(row).join('')}</ul></section>`;
+  return out + '</div>';
+}
+/* 오답노트: 틀린 문제마다 문제, 그때 쓴 답안, 고칠 곳, 고쳐 쓴 답안을 한자리에 모은다 */
+function vNote(tabs) {
+  const l = [...TRY].map(([k, tries]) => ({ k, it: itemOf(k), bad: tries.find(a => a.score < PASS), last: tries[0] })).filter(x => x.it && x.bad).sort((a, b) => b.bad.at - a.bad.at);
+  let out = `<div class="pad"><h1>오답</h1>${tabs}`;
+  if (!l.length) return out + `<p class="lead" style="max-width:36em;margin-top:18px">${PASS}점을 넘기지 못한 문제가 생기면 문제, 그때 쓴 답안, 고칠 곳이 여기에 모입니다. 답안 위에 빨간 펜으로 고쳐 쓰면 그것도 함께 남습니다.</p></div>`;
+  const n = S.notes || 8;
+  out += `<p class="lead" style="max-width:36em;margin-top:18px">틀린 문제 ${l.length}개. 풀이를 옆에 두고 답안 위에 빨간 펜으로 고쳐 써 보세요.</p><ul class="notes">${l.slice(0, n).map(({ k, it, bad, last }) => {
+    const rv = D.review.get(k), state = last.score >= PASS ? (rv?.done ? '익힘' : `${kDay(last.day)}에 ${last.score}점으로 통과`) : rv && !rv.done ? `${kWhen(rv.due)} 다시 풀기` : '';
+    return `<li><div class="top"><h2><a href="#solve/${esc(k)}">${esc(it.t)}</a></h2><span class="st num no">${kDay(bad.day)} · ${bad.score}점${bad.cause ? ` · ${esc(bad.cause)}에서 놓침` : ''}</span></div>
+      <p class="sm mu">${esc([chName(it.c), it.src, it.page, state].filter(Boolean).join(' · '))}</p>
+      <div class="note-g"><div>${it.imgs.length ? `<button class="scan" data-a="zoom" data-v="${esc(it.imgs[0])}"${it.ink ? ' data-ink="1"' : ''}>${pic(it.imgs[0], '문제 그림. 누르면 크게 봅니다.', it.ink ? 'ink' : '')}</button>` : it.term ? `<p>${esc(it.t)}에 대하여 설명하시오</p>` : `<p class="mu">문제 그림은 정석 ${esc(it.where)}에 있습니다.</p>`}</div>
+      <div>${(bad.errors || []).map(e => `<p style="margin-bottom:10px"><b class="err">${sx([e.where, e.what].filter(Boolean).join(': '))}</b><br>${sx(e.fix || '')}</p>`).join('') || (bad.how === 'self' ? '<p class="mu">직접 채점한 기록이라 고칠 곳이 적혀 있지 않습니다.</p>' : '')}${bad.next ? `<p>${sx(bad.next)}</p>` : ''}
+      ${answers(bad) || '<p class="mu" style="margin-top:10px">그때 쓴 답안은 남아 있지 않습니다.</p>'}
+      <div class="btns" style="margin-top:12px"><a class="btn" href="#solve/${esc(k)}">다시 풀기</a></div></div></div></li>`;
+  }).join('')}</ul>${l.length > n ? `<p style="margin-top:20px"><button class="btn" data-a="nmore">더 보기 (${l.length - n}개 남음)</button></p>` : ''}`;
   return out + '</div>';
 }
 const CAUSE_TIP = {

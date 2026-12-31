@@ -17,6 +17,7 @@ function route() {
 const go = h => { location.hash = h; };
 
 function render(moved) {
+  if (PEN.on()) PEN.refresh();                                 // 펜 화면의 문제 그림이 이제 막 도착했을 때
   const r = route(); let html;
   try { html = VIEWS[r.v](r.arg); } catch (e) { console.error(e); html = `<div class="pad"><h1>화면을 그리지 못했습니다</h1><p class="lead">기록은 그대로 있습니다. 오늘 화면으로 돌아가 다시 열어 주세요.</p><p style="margin-top:20px"><a class="btn p" href="#today">오늘 화면으로</a></p></div>`; }
   const tab = UNDER[r.v] || r.v, due = plan().dueP.length;
@@ -78,10 +79,17 @@ const ACT = {
     const to = afterCard(k); if ('#' + to === location.hash) render('new'); else go(to);
   },
   ask(q, el) { ask(el.dataset.k, q); }, asksend(_, el) { sendAsk($('input', el.parentElement)); }, askstop(_, el) { S.ask[el.dataset.k]?.ctl.abort(); },
-  askkeep(_, el) { const k = el.dataset.k, a = S.ask[k]; a.kept = true; put('cards', k, { qa: [{ id: uid(), q: a.q, a: a.text.slice(0, 6000) }, ...(D.cards.get(k)?.qa || [])].slice(0, 10) }); },
-  askdrop(i, el) { const k = el.dataset.k; put('cards', k, { qa: D.cards.get(k).qa.filter((_, n) => n !== +i) }); },
-  delcard(id) { const k = 'my_' + id; if (S.del !== k) { S.del = k; return changed(); } go('theory/my'); drop('mycards', id); drop('cards', k); },
-  delq(id) { const k = 'my_' + id; if (S.del !== k) { S.del = k; return changed(); } go('problems'); drop('myq', id); if (D.review.has(k)) drop('review', k); },
+  askdrop(id, el) { const k = el.dataset.k, l = qaOf(k).filter(x => x.id !== id); l.length ? put('qa', k, { l }) : drop('qa', k); },
+  /* Claude 웹으로: 누르는 순간의 질문을 주소에 싣고, 긴 설명은 붙여 넣을 수 있게 복사해 둔다 */
+  asklink(_, el) {
+    const k = el.dataset.k, q = (S.ask[k]?.typed || '').trim() || (cardOf(k) ? '이 내용을 쉽게 설명해 주세요.' : '이 풀이에 쓰인 이론을 설명해 주세요.');
+    el.href = 'https://claude.ai/new?q=' + encodeURIComponent(outText(k, q, false, true));
+    navigator.clipboard?.writeText(outText(k, q, false)).catch(() => {});
+    toast(cardOf(k) ? '질문을 복사했습니다. Claude 입력 칸에 붙여 넣으면 카드 내용도 함께 들어갑니다.' : '질문을 복사했습니다. Claude에서 저장해 둔 풀이 그림을 함께 붙여 주세요.');
+  },
+  pen(k) { penOpen(k); }, penfix(id) { penFix(id); }, nmore() { S.notes = (S.notes || 8) + 8; changed(); },
+  delcard(id) { const k = 'my_' + id; if (S.del !== k) { S.del = k; return changed(); } go('theory/my'); drop('mycards', id); drop('cards', k); if (D.qa.has(k)) drop('qa', k); },
+  delq(id) { const k = 'my_' + id; if (S.del !== k) { S.del = k; return changed(); } go('problems'); drop('myq', id); if (D.review.has(k)) drop('review', k); if (D.qa.has(k)) drop('qa', k); PEN.drop(k); },
   pmore() { S.pf.n += 60; $('#plist').innerHTML = probList(); shown = ''; },
   clock(k) { const s = spent(k); setT(T?.key === k && T.on ? { key: k, acc: s, on: 0 } : { key: k, acc: s, on: Date.now() }); changed(); },
   clock0(k) { setT({ key: k, acc: 0, on: 0 }); changed(); },
@@ -107,7 +115,7 @@ document.addEventListener('click', e => {
   if (typing()) document.activeElement.blur();                 // 아이패드에서는 단추를 눌러도 글 칸이 잡혀 있어 결과가 안 그려진다
   ACT[el.dataset.a]?.(el.dataset.v, el);
 });
-function sendAsk(i) { const q = i.value.trim(), k = i.dataset.typed; if (!q || S.ask[k]?.run) return; i.blur(); ask(k, q); }
+function sendAsk(i) { const q = i.value.trim(), k = i.dataset.typed; if (S.ask[k]?.run) return; if (!q) { toast('질문을 적거나 위에서 골라 주세요.'); return; } i.blur(); ask(k, q); }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && e.target.dataset?.typed) { e.preventDefault(); sendAsk(e.target); } });
 document.addEventListener('toggle', e => { const id = e.target.dataset?.id; if (!id) return; S.open ||= new Set(); e.target.open ? S.open.add(id) : S.open.delete(id); }, true);
 document.addEventListener('input', e => {
