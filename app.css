@@ -345,14 +345,22 @@ body:has(.dock) #toast { bottom: 214px; }
 .hint > .top { margin-bottom: 4px; }
 .hint h2 { font-size: 19px; }
 .hint .way { margin-top: 2px; }
-.steps { counter-reset: st; margin-top: 12px; }
-.steps > li { counter-increment: st; position: relative; padding: 12px 0 12px 40px; border-top: 1px solid var(--ln); }
-.steps > li::before { content: counter(st); position: absolute; left: 0; top: 11px; width: 28px; height: 28px; border-radius: 50%; background: var(--bf); color: var(--rs); font-weight: 700; font-size: 15px; line-height: 28px; text-align: center; font-variant-numeric: tabular-nums; }
-.steps p { margin-top: 4px; }
-.steps .eq { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--pg); overflow-x: auto; overflow-y: hidden; }
-.steps .ans { margin-top: 8px; font-weight: 600; color: var(--rs); }
-.steps .chip, .hint .btns .chip, .kin .chip { min-height: 40px; padding: 6px 14px; background: var(--bg); font-size: 15px; }
-.steps .chip { margin-top: 10px; }
+/* 목록과 값의 이름은 힌트만 쓴다: 연결 화면의 .steps(격자)와 단원 시험의 .ans(가로 줄)와 겹치면 긴 값이 칸을 밀어낸다 */
+.hsteps { counter-reset: st; margin-top: 12px; }
+.hsteps > li { counter-increment: st; position: relative; padding: 12px 0 12px 40px; border-top: 1px solid var(--ln); }
+.hsteps > li::before { content: counter(st); position: absolute; left: 0; top: 11px; width: 28px; height: 28px; border-radius: 50%; background: var(--bf); color: var(--rs); font-weight: 700; font-size: 15px; line-height: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.hint p { overflow-x: auto; overflow-y: hidden; padding-right: 4px; margin-right: -4px; }   /* 줄을 바꿀 수 없는 긴 수식은 그 문단 안에서 옆으로 민다. 4px는 줄 끝 첨자가 조금 삐져나와도 밀리지 않게 두는 여유 */
+.hint .glue { white-space: nowrap; }
+.hsteps p { margin-top: 4px; }
+.hsteps .eq { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 2em; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--pg); overflow-x: auto; overflow-y: hidden; }
+.hsteps .hval { margin-top: 8px; font-weight: 600; color: var(--rs); }
+/* 긴 식은 등호나 더하기 자리에서 줄을 바꾼다: KaTeX는 표시 수식을 한 줄로만 놓아서 좁은 칸에서는 오른쪽이 잘렸다. 둘째 줄부터는 들여 쓴다 */
+.hsteps .eq .katex-display { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 2px 0; text-align: left; }
+.hsteps .eq .katex-display > .katex { text-align: left; white-space: normal; }
+.hsteps .eq .katex-display > .katex > .katex-html { padding-left: 1.2em; text-indent: -1.2em; }
+.hsteps .eq .katex-html > .base { margin: 3px 0; text-indent: 0; }
+.hsteps .chip, .hint .btns .chip, .kin .chip { min-height: 40px; padding: 6px 14px; background: var(--bg); font-size: 15px; }
+.hsteps .chip { margin-top: 10px; }
 .keyin { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--ln); }
 .kin > li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 0; }
 .kin code { flex: 1 1 220px; min-width: 0; padding: 8px 12px; border-radius: 8px; background: var(--pg); font: 500 15px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }

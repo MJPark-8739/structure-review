@@ -131,7 +131,44 @@ function answers(a) {
 /* ── 단계별 힌트 ── */
 /* HINTS[문제] = { m 풀이 방법, i 핵심 생각, s [[단계 이름, 방법, 식, 중간 답] …], c [계산기 입력 줄 …], n 계산기 한마디 }. 글 안의 $…$는 수식.
    정석 필수 문제의 힌트는 책 자료와 함께 오고(HINTS), 나머지는 Claude가 만들어 준 것을 기록(hints)에 남겨 쓴다 */
-const mix = s => String(s).split('$').map((t, i) => i % 2 ? tex(t) : sx(t)).join('');
+// 10의 거듭제곱 꼴은 한 덩어리로 묶는다: 줄이 3.2 × 에서 끊기고 10⁵이 다음 줄로 넘어가지 않게
+// 앞 글자가 ^ _ 글자 숫자 } 이면 손대지 않는다: 25^3\times10^{-6} 의 3은 지수라서 묶으면 뜻이 바뀐다
+// 아래첨자 max, min은 바로 선 글자로 놓는다(기울어진 m·a·x 곱처럼 보이지 않게)
+const sci = s => String(s).replace(/(^|[^\^_\d.,\\a-zA-Z}])(\d[\d.,]*)\s*\\times\s*10\^(\{[^{}]*\}|-?\d)/g, '$1{$2\\times10^$3}').replace(/_\{(max|min)\}/g, '_{\\$1}');
+// 수식에 바로 붙은 괄호, 조사, 쉼표는 수식과 함께 묶어, 줄 첫머리에 ', '나 '입니다'만 남지 않게 한다.
+// 짧은 수식(한 덩어리이거나 24자 이하)은 통째로 묶고, 긴 수식은 등호에서 줄이 바뀔 수 있어야 하므로 첫 덩어리와 끝 덩어리만 곁의 글자와 묶는다
+const KX_OPEN = '<span class="katex"><span class="katex-html" aria-hidden="true">', KX_END = '</span></span>', KX_BASE = '<span class="base">';
+function glueLong(h, before, after) {
+  const a = h.indexOf(KX_BASE), z = h.lastIndexOf(KX_BASE), end = h.length - KX_END.length;
+  if (a < 0 || a === z || !h.endsWith(KX_END) || !(before || after)) return before + h + after;   // 나눌 수 없는 모양이면 그대로 둔다
+  const b2 = h.indexOf(KX_BASE, a + 1);
+  return (before ? `<span class="glue">${before}${h.slice(0, b2)}${KX_END}</span>${KX_OPEN}` : h.slice(0, b2))
+    + (after ? `${h.slice(b2, z)}${KX_END}<span class="glue">${KX_OPEN}${h.slice(z, end)}${KX_END}${after}</span>` : h.slice(b2));
+}
+const mix = s => {
+  const p = String(s).split('$'), H = p.map((t, i) => i % 2 ? tex(sci(t)) : ''), one = H.map((h, i) => !!(i % 2) && (p[i].length <= 24 || h.split(KX_BASE).length === 2));
+  const lead = p.map((t, i) => !(i % 2) && i ? (/^\S+/.exec(t) || [''])[0] : ''), trail = p.map((t, i) => !(i % 2) && i + 1 < p.length ? (/\S+$/.exec(t.slice(lead[i].length)) || [''])[0] : '');
+  return p.map((t, i) => !(i % 2) ? sx(t.slice(lead[i].length, t.length - trail[i].length))
+    : one[i] ? `<span class="glue">${sx(trail[i - 1] || '')}${H[i]}${sx(lead[i + 1] || '')}</span>` : glueLong(H[i], sx(trail[i - 1] || ''), sx(lead[i + 1] || ''))).join('');
+};
+// 힌트의 식: \qquad로 나란히 적은 식을 하나씩 따로 놓는다. 칸이 넓으면 나란히, 좁으면 식 단위로 줄이 바뀌고, 그래도 긴 식은 등호에서 줄이 바뀐다.
+// "그러므로" 화살표(\Rightarrow) 앞에서도 나눈다: 화살표는 뒤 식의 머리에 붙어 함께 다음 줄로 간다
+function eqParts(s) {
+  const out = [], re = /\\(?:begin|end)\{[^}]*\}|\\left\b|\\right\b|\\qquad\b|\\Rightarrow\b|\\[a-zA-Z]+|\\.|[{}]/g; let d = 0, from = 0, m;
+  while ((m = re.exec(s))) {
+    const t = m[0];
+    if (t === '{' || t === '\\left' || t.startsWith('\\begin')) d++;
+    else if (t === '}' || t === '\\right' || t.startsWith('\\end')) d--;
+    else if (t === '\\qquad' && !d) { out.push(s.slice(from, m.index)); from = re.lastIndex; }
+    else if (t === '\\Rightarrow' && !d) { out.push(s.slice(from, m.index)); from = m.index; }
+  }
+  out.push(s.slice(from));
+  return out.map(x => x.replace(/(?:\\quad|\\[ ,;]|\s)+$/, '').trim()).filter(Boolean);
+}
+function eqs(s) {
+  s = sci(s);
+  try { return eqParts(s).map(x => katex.renderToString(x, { displayMode: true, throwOnError: true, strict: false, trust: false })).join(''); } catch { return tex(s, true); }
+}
 let HS = LS.get('hint', {});                                 // 풀고 있는 문제마다 열어 본 힌트
 S.aid = false; S.hm = {};
 function hintOf(key, it) {
@@ -163,11 +200,11 @@ function hintBox(key, it, g, pen) {
     <div class="btns" style="margin-top:12px"><button class="btn" data-a="hint" data-v="${k}" data-h="o">힌트 1 · ${h.term ? '쓸 순서 보기' : '풀이 순서 보기'}</button></div></section>`;
   const steps = h.s.map((st, i) => {
     const nx = HINT_DEPTH.find(([d, j]) => st[j] && !seen.has(i + d));
-    return `<li><h3>${sx(st[0])}</h3>${st[1] && seen.has(i + 'h') ? `<p>${mix(st[1])}</p>` : ''}${st[2] && seen.has(i + 'e') ? `<div class="eq">${tex(st[2], true)}</div>` : ''}${st[3] && seen.has(i + 'a') ? `<p class="ans">${mix(st[3])}</p>` : ''}${nx ? `<button class="chip" data-a="hint" data-v="${k}" data-h="${i + nx[0]}">${h.term ? '내용 보기' : nx[2]}</button>` : ''}</li>`;
+    return `<li><h3>${sx(st[0])}</h3>${st[1] && seen.has(i + 'h') ? `<p>${mix(st[1])}</p>` : ''}${st[2] && seen.has(i + 'e') ? `<div class="eq">${eqs(st[2])}</div>` : ''}${st[3] && seen.has(i + 'a') ? `<p class="hval">${mix(st[3])}</p>` : ''}${nx ? `<button class="chip" data-a="hint" data-v="${k}" data-h="${i + nx[0]}">${h.term ? '내용 보기' : nx[2]}</button>` : ''}</li>`;
   }).join('');
   const calc = !h.c?.length ? '' : seen.has('c') ? `<div class="keyin"><h3>계산기 입력</h3>${h.n ? `<p class="sm">${mix(h.n)}</p>` : ''}<ul class="kin">${h.c.map(l => `<li><code>${esc(l)}</code><button class="chip" data-a="calcput" data-v="${esc(l)}">계산기에 넣기</button></li>`).join('')}</ul>${pen ? '' : '<p class="sm" style="margin-top:8px"><a href="#theory/calc">계산기 팁 모아 보기</a></p>'}</div>`
     : `<div class="btns" style="margin-top:12px"><button class="chip" data-a="hint" data-v="${k}" data-h="c">계산기 입력 보기</button></div>`;
-  return `<section class="hint">${head}<p class="way">${h.m ? `<b>${sx(h.m)}</b>` : ''}${h.m && h.i ? ' · ' : ''}${h.i ? mix(h.i) : ''}</p><ol class="steps">${steps}</ol>${calc}${h.ai ? '<p class="sm mu" style="margin-top:10px">Claude가 만든 힌트입니다. 값이 풀이와 다르면 풀이를 따르세요.</p>' : ''}</section>`;
+  return `<section class="hint">${head}<p class="way">${h.m ? `<b>${sx(h.m)}</b>` : ''}${h.m && h.i ? ' · ' : ''}${h.i ? mix(h.i) : ''}</p><ol class="hsteps">${steps}</ol>${calc}${h.ai ? '<p class="sm mu" style="margin-top:10px">Claude가 만든 힌트입니다. 값이 풀이와 다르면 풀이를 따르세요.</p>' : ''}</section>`;
 }
 function openHint(key, id) { const l = HS[key] ||= []; if (!l.includes(id)) l.push(id); LS.set('hint', HS); changed(); }
 /* 준비된 힌트가 없는 문제: Claude가 문제와 풀이를 읽고 같은 모양으로 만든다 */
