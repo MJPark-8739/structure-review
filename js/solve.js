@@ -128,14 +128,14 @@ function answers(a) {
 }
 
 /* ── 펜으로 풀기 ── */
-/* 펜 화면의 옆 칸: 문제나 풀이 */
+/* 펜 화면의 위 칸: 문제나 풀이 */
 function penSide(key, tab) {
   const it = itemOf(key); if (!it) return '';
-  let h = `<p class="sm mu">${esc([chName(it.c), it.src, it.page].filter(Boolean).join(' · '))}</p><h2 style="font-size:19px;margin:2px 0 12px">${it.term ? `${esc(it.t)}에 대하여 설명하시오` : esc(it.t)}</h2>`;
-  if (tab === 'sol') h += it.term ? `<div class="board">${picture(it.term)}</div><p style="margin-top:12px">${sx(it.term.o)}</p><ul class="keys">${it.term.k.map(q => `<li><b>${sx(q[0])}</b><span>${sx(q[1])}</span></li>`).join('')}</ul>`
+  let h = `<div class="pen-head"${tab === 'sol' ? ' data-read' : ''}><h2>${it.term ? `${esc(it.t)}에 대하여 설명하시오` : esc(it.t)}</h2><p class="sm mu">${esc([chName(it.c), it.src, it.page].filter(Boolean).join(' · '))}</p></div>`;
+  if (tab === 'sol') h += it.term ? `<div class="board">${picture(it.term)}</div><p>${sx(it.term.o)}</p><ul class="keys">${it.term.k.map(q => `<li><b>${sx(q[0])}</b><span>${sx(q[1])}</span></li>`).join('')}</ul>`
     : it.sols.length ? it.sols.map(u => pic(u, '풀이. 누르면 크게 봅니다.', it.ink ? 'ink' : '')).join('') : `<p>${it.where ? `풀이는 정석 ${esc(it.where)}에 있습니다.` : '올려 둔 풀이가 없습니다.'}</p>`;
   else if (it.imgs.length) h += it.imgs.map(u => pic(u, '문제 그림. 누르면 크게 봅니다.', it.ink ? 'ink' : '')).join('');
-  else h += it.term ? '<p>정의, 그림, 핵심 키워드, 적용 순서로 한 쪽 안에 써 봅니다.</p>' : `<p class="tip" style="margin-top:0">이 문제가 있는 ${esc(it.where)}은 올려 주신 스캔 파일에 빠져 있습니다. 책을 보고 풀어 주세요.</p>`;
+  else h += it.term ? '<p>정의, 그림, 핵심 키워드, 적용 순서로 한 쪽 안에 써 봅니다.</p>' : `<p class="tip">이 문제가 있는 ${esc(it.where)}은 올려 주신 스캔 파일에 빠져 있습니다. 책을 보고 풀어 주세요.</p>`;
   return h + (it.cond && tab !== 'sol' ? `<p class="tip">${esc(it.cond)}</p>` : '');
 }
 function penOpen(key) {
@@ -152,7 +152,7 @@ function penOpen(key) {
     },
   });
 }
-/* 지난 답안 위에 빨간 펜으로 고쳐 쓴다. 옆 칸에는 풀이를 둔다 */
+/* 지난 답안 위에 빨간 펜으로 고쳐 쓴다. 위 칸에는 풀이를 둔다 */
 async function penFix(aid) {
   const a = D.attempts.get(aid), it = a && itemOf(a.k), ids = a?.fix?.length ? a.fix : a?.photos; if (!it || !ids?.length || S.fixing) return;
   S.fixing = aid; changed();

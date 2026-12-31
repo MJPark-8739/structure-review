@@ -25,7 +25,7 @@ function vNote(tabs) {
   let out = `<div class="pad"><h1>오답</h1>${tabs}`;
   if (!l.length) return out + `<p class="lead" style="max-width:36em;margin-top:18px">${PASS}점을 넘기지 못한 문제가 생기면 문제, 그때 쓴 답안, 고칠 곳이 여기에 모입니다. 답안 위에 빨간 펜으로 고쳐 쓰면 그것도 함께 남습니다.</p></div>`;
   const n = S.notes || 8;
-  out += `<p class="lead" style="max-width:36em;margin-top:18px">틀린 문제 ${l.length}개. 풀이를 옆에 두고 답안 위에 빨간 펜으로 고쳐 써 보세요.</p><ul class="notes">${l.slice(0, n).map(({ k, it, bad, last }) => {
+  out += `<p class="lead" style="max-width:36em;margin-top:18px">틀린 문제 ${l.length}개. 풀이를 위에 두고, 그때 쓴 답안에 빨간 펜으로 고쳐 써 보세요.</p><ul class="notes">${l.slice(0, n).map(({ k, it, bad, last }) => {
     const rv = D.review.get(k), state = last.score >= PASS ? (rv?.done ? '익힘' : `${kDay(last.day)}에 ${last.score}점으로 통과`) : rv && !rv.done ? `${kWhen(rv.due)} 다시 풀기` : '';
     return `<li><div class="top"><h2><a href="#solve/${esc(k)}">${esc(it.t)}</a></h2><span class="st num no">${kDay(bad.day)} · ${bad.score}점${bad.cause ? ` · ${esc(bad.cause)}에서 놓침` : ''}</span></div>
       <p class="sm mu">${esc([chName(it.c), it.src, it.page, state].filter(Boolean).join(' · '))}</p>
