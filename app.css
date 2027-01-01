@@ -412,6 +412,10 @@ kbd { display: inline-block; min-width: 1.9em; padding: 1px 7px; margin: 0 1px; 
 .calc-in:focus { outline: none; border-color: var(--rs); }
 .calc-seq { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 12px 8px; font-size: 13px; color: var(--mu); }
 .calc-seq button { min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--bf); color: var(--rs); font-weight: 600; font-size: 14px; }
+.calc-warn { flex: none; display: flex; align-items: center; gap: 10px; margin: 0 8px 8px; padding: 8px 10px 8px 12px; border-radius: 10px; background: var(--rf); font-size: 13px; line-height: 1.45; }
+.calc-warn span { flex: 1; min-width: 0; }
+.calc-warn b { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.calc-warn button { flex: none; max-width: 46%; min-height: 36px; padding: 4px 12px; border-radius: 18px; background: var(--pg); color: var(--rs); font: 600 13px/1.3 ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 .calc-pad { flex: none; position: relative; padding: 0 8px 8px; }
 .calc-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
 .calc-keys button { position: relative; height: 46px; border-radius: 9px; background: var(--ti); font-size: 16px; font-weight: 600; line-height: 1; text-align: center; white-space: nowrap; overflow: hidden; }

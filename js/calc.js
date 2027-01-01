@@ -422,6 +422,10 @@ const CALC_ENGINE = (() => {
       const a = psqrt(v.p), b = v.q ? psqrt(v.q) : null;
       if (a && (!v.q || b)) { const r = xabs(mk(a, null)); return v.q ? xdiv(r, xabs(mk(b, null))) : r; }
     }
+    if (!t && !v.q && exactP(v.p)) {                                                   // 여러 항이면 계수의 공통 제곱수를 밖으로: √(16·a+16) = 4·√(a+1)
+      const z = zfactor(v.p), f = nsgn(z) > 0 ? sqfree(z.n * z.d) : null;
+      if (f && (f[0] !== 1n || z.d !== 1n)) return xmul(Q(f[0], z.d), kx(kern('r', '', [mk(pmap(v.p, k => nmul(ndiv(k, z), Q(f[1]))), null)], 2)));
+    }
     return kx(kern('r', '', [v], 2));
   }
   function xroot(v, n) {                                                              // n제곱근 (n은 2 이상의 정수)
@@ -487,6 +491,23 @@ const CALC_ENGINE = (() => {
     if (isQ(b) && (b.n <= 0n || (b.n === 1n && b.d === 1n))) fail('domain');
     if (isQ(v) && isQ(b) && v.n > 0n) { let p = ONE; for (let k = 0; k <= 80; k++) { if (ncmp(p, v) === 0) return Q(BigInt(k)); p = nmul(p, b); } p = ONE; for (let k = 1; k <= 80; k++) { p = ndiv(p, b); if (ncmp(p, v) === 0) return Q(BigInt(-k)); } }
     return xdiv(xln(v), xln(b));
+  }
+  /* 수만 다른 로그를 합친다: ln(2·abs(a))−ln(abs(a)) 는 ln(2). ln(c·u)를 ln(c)+ln(u)로 펴 보고 로그의 가짓수가 줄 때만 그 값을 쓴다 */
+  function xlntidy(v) {
+    if (!isX(v)) return v;
+    const lns = w => { const s = new Set(); if (isX(w)) for (const P of [w.p, w.q]) if (P) for (const t of P.values()) for (const [k] of t.m) if (KERN[k].kind === 'f' && KERN[k].name === 'ln') s.add(k); return s; };
+    const before = lns(v); if (before.size < 2) return v;
+    let w;
+    try {
+      const lnq = q => { const a = primesOf(q.n), b = primesOf(q.d); if (!a || !b) return xln(q); let s = ZERO; for (const x of a) s = xadd(s, xln(Q(x))); for (const x of b) s = xsub(s, xln(Q(x))); return s; };   // ln(6) = ln(2)+ln(3)
+      w = xmap(v, K => {
+        if (K.kind !== 'f' || K.name !== 'ln') return kx(K);
+        const a = K.args[0]; if (isQ(a)) return a.n > 0n ? lnq(a) : kx(K);
+        const t = single(a); if (!t || !isQ(t.c) || !t.m.length || t.c.n <= 0n || (t.c.n === 1n && t.c.d === 1n)) return kx(K);
+        return xadd(lnq(t.c), xln(new X(new Map([[mkey(t.m), { c: ONE, m: t.m }]]), null)));
+      });
+    } catch (e) { if (!(e instanceof CalcError)) throw e; return v; }
+    return lns(w).size < before.size ? w : v;
   }
   function xabs(v) {
     if (isS(v)) return nsgn(v) < 0 ? nneg(v) : v;
@@ -799,7 +820,7 @@ const CALC_ENGINE = (() => {
   }
   function factorP(P, out) {                                                          // 계수가 서로소인 정수이고 공통 단항식이 없는 다항식 → out에 [다항식, 지수]
     const push = F => { const k = pser(F), o = out.find(x => x.k === k); if (o) o.e++; else out.push({ k, F, e: 1 }); };
-    const vs = [...idsP(P)]; if (!vs.length) return;
+    const vs = [...idsP(P)].sort((a, b) => { const x = rank(KERN[a].name || ''), y = rank(KERN[b].name || ''); return x < y ? -1 : x > y ? 1 : a - b; }); if (!vs.length) return;   // 주된 문자부터 본다: 앞서 무엇을 넣었는지에 따라 인수의 차례가 달라지지 않게
     if (vs.length === 1) {                                                            // 한 문자: 유리수 근을 찾아 일차식을 떼어 낸다
       const x = vs[0], n = pdeg(P, x); let c = Array.from({ length: n + 1 }, () => 0n); for (const t of P.values()) c[degIn(t, x)] = t.c.n;
       const at = (p, q) => { let s = 0n; for (let i = c.length - 1; i >= 0; i--) s = s * p + c[i] * q ** BigInt(c.length - 1 - i); return s; };
@@ -815,6 +836,11 @@ const CALC_ENGINE = (() => {
       }
       if (c.length > 1) { const F = new Map(); c.forEach((k, i) => put(F, Q(k), i ? [[x, i]] : [])); push(primz(F)); }
       return;
+    }
+    for (const x of vs) {                                                             // 여러 문자: 어떤 문자로 본 계수들의 공통 인수를 떼어 낸다. a·x+a·y+b·x+b·y = (a+b)·(x+y)
+      const g = content(P, x); if (!g || isOneP(g)) continue;
+      const Q2 = pdiv(P, g); if (!Q2 || isOneP(Q2)) continue;
+      factorP(primz(g), out); factorP(primz(Q2), out); return;
     }
     for (const x of vs) {                                                             // 여러 문자: 어떤 문자의 이차식이고 판별식이 완전제곱이면 둘로 나눈다
       if (pdeg(P, x) !== 2) continue;
@@ -1253,7 +1279,7 @@ const CALC_ENGINE = (() => {
   return { CalcError, fail, Q, isQ, isS, isX, isN, isL, isM, isT, fl, nfl, add, sub, mul, div, neg, sgn, cmp, pow, sqrt, isInt, isZero, toQ, intOf, L, M, dims, map, arith, identity, eliminate, det, inverse, transpose, solveLin, echelon,
     polyAll, polyReal, eigen, unitSign, integrate, findRoot, findRoots, minimize, parse, lex, chk, exact, floats, square, gcd, isqrt, sqfree, snap, ntrig, natrig, ZERO, ONE,
     X, KERN, kern, kx, sym, PI, EX, mk, ser, xeq, xnum, vars, kvars, hasFloat, single, isKern, negLead, positive, lead, terms, mono, zfactor, pmap, minv, first, exactP,
-    xpowi, xsqrt, xroot, xpow, xexp, xln, xlog, xabs, xtrig, xatrig, xhyp, xcall, xmap, xsubst, xapprox, xdiff, xint, poles, xcoefs, xpoly, xevalf, xfactor, xdivrem, xnumden, divisors, setDeg: d => { DEG = !!d; } };
+    xpowi, xsqrt, xroot, xpow, xexp, xln, xlog, xlntidy, xabs, xtrig, xatrig, xhyp, xcall, xmap, xsubst, xapprox, xdiff, xint, poles, xcoefs, xpoly, xevalf, xfactor, xdivrem, xnumden, divisors, setDeg: d => { DEG = !!d; } };
 })();
 /* 계산기 엔진의 뒷부분: 식을 계산하고(ev), 함수 표와 보여 줄 글·수식을 만든다.
    값의 종류가 더 있다: 참거짓이 정해지지 않은 식 BX({bx:'rel', op, a, b}, {bx:'and'|'or', t}) — 방정식과 solve의 답,
@@ -1476,6 +1502,13 @@ const CALC_CORE = (() => {
     return [lo, hi];
   }
   const holds = (name, r, S, loc) => ((loc && loc['|c']) || []).every(c => { const l = child(loc); l[name] = r; try { return ev(c, S, l) !== false; } catch (e) { if (!(e instanceof E.CalcError)) throw e; return false; } });
+  /* 문자가 남은 근이 | 뒤의 조건에 어긋나는가: 부호가 정해질 때만 안다. x>0 and a>0 이면 −√(a)는 답이 아니다 */
+  function against(name, r, S, loc) {
+    const cons = (loc && loc['|c']) || []; if (!cons.length) return false;
+    const s = signOf(r, signs(cons, S, loc)); if (!s) return false;
+    const [lo, hi] = bounds(name, S, loc);
+    return (s < 0 && lo !== null && lo >= 0) || (s > 0 && hi !== null && hi <= 0);
+  }
   const unabs = v => isX(v) ? E.xmap(v, K => K.kind === 'f' && K.name === 'abs' ? K.args[0] : E.kx(K)) : v;
   function quad(a, b, c) {                                                            // a·x²+b·x+c = 0 의 실근
     let D = sub(mul(b, b), mul(qi(4), mul(a, c)));
@@ -1495,7 +1528,12 @@ const CALC_CORE = (() => {
       const f = E.xfactor(G), list = f ? f.f.map(x => x[0]) : [G];
       for (const g of list) {
         if (!isX(g) || !E.vars(g).has(name)) continue;
-        const k = E.xcoefs(g, name); if (!k) fail('nosolve');
+        const k = E.xcoefs(g, name);
+        if (!k) {                                                                     // 근호 하나로 된 인수는 속이 0이 되는 곳이 근이다
+          const t = E.single(g), K = t && t.m.length === 1 && t.m[0][1] > 0 && E.KERN[t.m[0][0]];
+          if (!K || K.kind !== 'r') fail('nosolve');
+          const r = roots1(K.args[0], name, S, loc); if (r.all) fail('nosolve'); roots.push(...r.roots); continue;
+        }
         const n = k.length - 1;
         if (n === 1) roots.push(neg(div(k[0], k[1]))); else if (n === 2) roots.push(...quad(k[2], k[1], k[0]));
         else if (n <= 12 && k.slice(1, n).every(x => isS(x) && E.isZero(x))) {          // a·xⁿ+b = 0 은 거듭제곱근으로
@@ -1511,7 +1549,22 @@ const CALC_CORE = (() => {
     else if (c && c.every(fixed) && !c.every(isQ)) { if (c.length > 31) fail('big'); roots = E.polyReal(c.map(fl).reverse()); }
     else if (c) byFactor(N);
     else {                                                                            // 다항식이 아니면 수로 훑어 찾는다
-      const others = [...E.vars(F)].filter(n => n !== name); if (others.length) fail('symarg', others);
+      const others = [...E.vars(F)].filter(n => n !== name);
+      const isolate = () => {                                                         // A·√(u)+B = 0 꼴: A²·u = B² 를 푼다
+        const ids = new Set(); for (const t of N.p.values()) for (const [k] of t.m) { const K = E.KERN[k]; if (K.kind !== 'v' && E.kvars(K).has(name)) ids.add(k); }
+        const K = ids.size === 1 ? E.KERN[[...ids][0]] : null; if (!K || K.kind !== 'r' || K.n !== 2) fail('nosolve');
+        const put = val => E.xmap(N, J => J === K ? val : E.kx(J)), B = put(ZERO), A = sub(put(ONE), B);
+        if (E.ser(sub(put(qi(2)), B)) !== E.ser(mul(qi(2), A))) fail('nosolve');
+        const r = roots1(sub(mul(mul(A, A), K.args[0]), mul(B, B)), name, S, loc); if (r.all) fail('nosolve'); roots.push(...r.roots);
+      };
+      let done = false;                                                               // 먼저 식으로: 인수마다 풀거나 근호를 한쪽으로 몰아 풀고, 넣어 보아 값이 없거나 0이 아닌 것은 버린다
+      try {
+        try { byFactor(N); } catch (e) { if (!(e instanceof E.CalcError) || e.code !== 'nosolve') throw e; roots = []; isolate(); }
+        roots = roots.filter(r => { try { const v = at(F, r), x = isN(v) ? E.xnum(v) : NaN; return x === null || Math.abs(x) <= 1e-9; } catch (e) { if (!(e instanceof E.CalcError)) throw e; return false; } });
+        done = others.length > 0 || roots.every(r => typeof r !== 'number' && !(isX(r) && E.hasFloat(r)));   // 문자가 없을 때는 모든 근이 정확한 값일 때만 쓴다
+      } catch (e) { if (!(e instanceof E.CalcError)) throw e; if (others.length) fail('symarg', others); }
+      if (!done) {
+        roots = []; if (others.length) fail('symarg', others);
       const env = new Map(), [lo, hi] = bounds(name, S, loc);
       let found = E.findRoots(v => { env.set(name, v); return E.xevalf(F, env); }, lo, hi);
       if (found.length > 12) found = found.sort((p, q) => Math.abs(p) - Math.abs(q)).slice(0, 12);
@@ -1520,12 +1573,13 @@ const CALC_CORE = (() => {
         for (const cand of [nearQ(r), (g => g && mul(g, E.PI))(nearQ(r / Math.PI))]) { if (!cand) continue; try { const v = at(F, cand); if (isQ(v) && !v.n) return cand; } catch (e) { if (!(e instanceof E.CalcError)) throw e; } }
         return r;
       });
+      }
     }
     const out = [];
     for (const r of roots) {
       const x = E.xnum(r);
       if (isX(D)) { let d = null; try { d = at(D, r); } catch (e) { if (!(e instanceof E.CalcError)) throw e; continue; } const dv = isN(d) ? E.xnum(d) : null; if (dv !== null && Math.abs(dv) <= 1e-10) continue; }   // 분모가 0이 되는 값은 답이 아니다
-      if (x !== null && !holds(name, r, S, loc)) continue;
+      if (x !== null ? !holds(name, r, S, loc) : against(name, r, S, loc)) continue;
       if (out.some(o => E.ser(o) === E.ser(r) || (x !== null && E.xnum(o) !== null && Math.abs(E.xnum(o) - x) <= 1e-10 * Math.max(1, Math.abs(x))))) continue;
       out.push(r);
     }
@@ -1587,10 +1641,17 @@ const CALC_CORE = (() => {
     }
     fail('nosolve');
   }
+  /* 분모가 있고 분자가 여러 항인 근은 기기처럼 분수 하나로 보여 준다: p−a·p/l 은 −p·(a−l)/l. 값은 그대로이고 보여 주는 모양만 다르다 */
+  function oneFrac(v) {
+    if (!isX(v) || E.hasFloat(v) || !E.vars(v).size) return null;
+    const [n, d] = E.xnumden(v); if (isQ(d) && d.n === 1n && d.d === 1n) return null;
+    if (!isX(n) || n.q || n.p.size < 2) return null;
+    const w = factorOf(v); return isW(w) ? w : null;
+  }
   const RAW = {
     solve(a, S, loc) {
       if (a.length < 2) fail('args', 'solve');
-      const sp = specs(a.slice(1), S, loc, 'solve'), l = child(loc), eq = (k, v) => ({ bx: 'rel', op: '=', a: E.sym(k), b: v });
+      const sp = specs(a.slice(1), S, loc, 'solve'), l = child(loc), eq = (k, v) => { const o = { bx: 'rel', op: '=', a: E.sym(k), b: v }, w = oneFrac(v); if (w) o.show = w; return o; };
       sp.forEach(o => { shadow(o.name, S, loc); l[o.name] = E.sym(o.name); });
       const Fs = diffs(a[0], S, l, 'solve');
       if (sp.length === 1 && Fs.length === 1) {
@@ -1655,7 +1716,7 @@ const CALC_CORE = (() => {
           }
         }
         const at = r => isX(F) ? E.xsubst(F, new Map([[name, r]])) : F;
-        try { return sub(at(hi), at(lo)); } catch (e) { if (!(e instanceof E.CalcError) || !['div0', 'domain', 'nonreal'].includes(e.code)) throw e; fail('diverge'); }
+        try { const v = sub(at(hi), at(lo)); return isX(v) ? E.xlntidy(v) : v; } catch (e) { if (!(e instanceof E.CalcError) || !['div0', 'domain', 'nonreal'].includes(e.code)) throw e; fail('diverge'); }
       }
       if (nlo === null || nhi === null) fail('noint');
       const v = E.integrate(fn1(a[0], name, S, loc), nlo, nhi); return Math.abs(v) < 1e-300 ? 0 : +v.toPrecision(13);
@@ -1798,8 +1859,8 @@ const CALC_CORE = (() => {
       case 'list': return L(n.l.map(x => { const v = plain(ev(x, S, loc)); if (!isN(v) && !isB(v) && !isT(v) && !isBX(v)) fail('dim'); return v; }));
       case 'mat': return M(n.m.map(r => r.map(x => scalar(x, S, loc, '[ ]'))));
       case 'with': {
-        const l = child(loc), binds = new Map(), cons = [];
-        const bind = (name, v) => { if (!isN(v) && !isL(v) && !isM(v)) fail('withform'); l[name] = v; if (isN(v)) binds.set(name, v); };
+        const l = child(loc), binds = new Map(), cons = [], lists = [];
+        const bind = (name, v) => { if (!isN(v) && !isL(v) && !isM(v)) fail('withform'); l[name] = v; if (isN(v)) binds.set(name, v); else if (isL(v) && v.l.every(isN)) lists.push([name, v]); };
         const from = w => {                                                           // 저장해 둔 방정식이나 solve의 답을 조건으로 쓸 때
           if (isBX(w) && w.bx === 'and') return w.t.forEach(from);
           if (isBX(w) && w.bx === 'rel' && w.op === '=' && isX(w.a)) { const t = E.single(w.a), K = t && t.m.length === 1 && t.m[0][1] === 1 && E.KERN[t.m[0][0]]; if (K && K.kind === 'v' && E.isKern(w.a, K)) return bind(K.name, w.b); }
@@ -1813,6 +1874,7 @@ const CALC_CORE = (() => {
         if (cons.length) l['|c'] = [...((loc && loc['|c']) || []), ...cons];
         let v = ev(n.a, S, l);
         if (binds.size) v = deep(plain(v), x => isX(x) ? E.xsubst(x, binds) : x);       // 저장된 식 속에 남은 문자에도 넣는다
+        for (const [name, lst] of lists) { const p = plain(v); if (isX(p) && E.vars(p).has(name)) v = L(lst.l.map(x => E.xsubst(p, new Map([[name, x]])))); }   // 저장된 식의 문자에 리스트를 넣으면 값도 리스트다
         const sg = signs(cons, S, loc); return sg.size ? assume(plain(v), sg) : v;      // a>0 이면 |a|는 a
       }
       case 'call': {
@@ -1921,7 +1983,9 @@ const CALC_CORE = (() => {
     if (v.w === 'sum') return sum(v.parts.flatMap(x => { const r = irOf(x); return r.k === 'sum' ? r.l : [{ neg: false, t: r }]; }));
     const ng = sgn(v.c) < 0, c = ng ? neg(v.c) : v.c, num = [], den = [];
     if (!isOne(Q(c.n)) ) num.push(Nn(Q(c.n))); if (c.d !== 1n) den.push(Nn(Q(c.d)));
-    for (const [g, e] of v.fs) { const b = irOf(g), a = Math.abs(e); (e > 0 ? num : den).push(a === 1 ? b : { k: 'pow', a: b, e: Nn(qi(a)) }); }
+    const lone = g => { const u = E.single(g); return u && isOne(u.c) && u.m.length === 1 && u.m[0][1] === 1 ? E.KERN[u.m[0][0]] : null; };
+    const ones = v.fs.filter(([g]) => lone(g)).map(([g, e]) => [lone(g), e, g]).sort(byKind).map(([, e, g]) => [g, e]);   // 문자 하나짜리 인수는 항 안에서와 같은 차례로 앞에 둔다
+    for (const [g, e] of [...ones, ...v.fs.filter(([g]) => !lone(g))]) { const b = irOf(g), a = Math.abs(e); (e > 0 ? num : den).push(a === 1 ? b : { k: 'pow', a: b, e: Nn(qi(a)) }); }
     if (!num.length) num.push(Nn(ONE));
     const t = den.length ? frac(prod(num), prod(den)) : prod(num);
     return ng ? sum([{ neg: true, t }]) : t;
@@ -1950,7 +2014,7 @@ const CALC_CORE = (() => {
     if (typeof v === 'number') return fnum(v, S.digits);
     if (isL(v)) return `{${v.l.map(x => text(x, S)).join(',')}}`;
     if (isM(v)) return `[${v.m.map(r => r.map(x => text(x, S)).join(',')).join(';')}]`;
-    if (isBX(v)) return v.bx === 'rel' ? `${text(v.a, S)}${v.op}${text(v.b, S)}` : v.t.map(x => x.bx === 'or' ? `(${text(x, S)})` : text(x, S)).join(` ${v.bx} `);
+    if (isBX(v)) return v.bx === 'rel' ? `${text(v.a, S)}${v.op}${text(v.show || v.b, S)}` : v.t.map(x => x.bx === 'or' ? `(${text(x, S)})` : text(x, S)).join(` ${v.bx} `);
     if (isN(v) || isW(v)) return T(shape(v), S);
     return '';
   }
@@ -1984,7 +2048,7 @@ const CALC_CORE = (() => {
     if (typeof v === 'number') return tnum(fnum(v, S.digits));
     if (isL(v)) return `\\left\\{${v.l.map(x => latex(x, S)).join(',\\,')}\\right\\}`;
     if (isM(v)) return `\\begin{bmatrix}${v.m.map(r => r.map(x => latex(x, S)).join('&')).join('\\\\')}\\end{bmatrix}`;
-    if (isBX(v)) return v.bx === 'rel' ? `${latex(v.a, S)}${RELTEX[v.op]}${latex(v.b, S)}` : v.t.map(x => x.bx === 'or' ? `\\left(${latex(x, S)}\\right)` : latex(x, S)).join(`\\text{ ${v.bx} }`);
+    if (isBX(v)) return v.bx === 'rel' ? `${latex(v.a, S)}${RELTEX[v.op]}${latex(v.show || v.b, S)}` : v.t.map(x => x.bx === 'or' ? `\\left(${latex(x, S)}\\right)` : latex(x, S)).join(`\\text{ ${v.bx} }`);
     if (isN(v) || isW(v)) return TX(shape(v), S);
     return '';
   }
@@ -2118,7 +2182,21 @@ const CALC_CORE = (() => {
     } catch { return newState(); }
     return S;
   }
-  return { run, newState, dump, load, text, latex, fnum, SHOW, FN, RAW, NOTYET, isF, isBX, isW, DONE };
+  /* 한 줄이 쓰는 이름과 저장하는 이름: { use, def }. 읽지 못하는 줄이면 둘 다 비어 있다.
+     차례로 넣는 줄이 문자로 쓰는 이름에 앞에서 저장한 값이 남아 있는지 볼 때 쓴다 */
+  function names(src) {
+    const use = new Set(), def = new Set(); let ast;
+    try { ast = E.parse(String(src)); } catch { return { use: [], def: [] }; }
+    const walk = (n, skip) => {
+      if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { for (const x of n) walk(x, skip); return; }
+      if (n.k === 'var') { if (!skip || !skip.has(n.name)) use.add(n.name); return; }
+      if (n.k === 'sto') { def.add(n.name); walk(n.a, n.params ? new Set([...(skip || []), ...n.params]) : skip); return; }
+      for (const key in n) if (key !== 'k') walk(n[key], skip);
+    };
+    walk(ast, null);
+    return { use: [...use], def: [...def] };
+  }
+  return { run, newState, dump, load, names, text, latex, fnum, SHOW, FN, RAW, NOTYET, isF, isBX, isW, DONE };
 })();
 /* 계산기 화면. 어디서든 띄워 쓰는 창이고, 자판은 TI-Nspire CX II CAS의 글쇠 묶음을 따랐다(ctrl을 먼저 누르면 글쇠 위의 작은 글씨가 들어간다) */
 const CALC = (() => {
@@ -2181,6 +2259,7 @@ const CALC = (() => {
       <p class="calc-msg" role="status" hidden></p>
       <div class="calc-line"><input class="calc-in" type="text" inputmode="none" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="식 넣는 줄"></div>
       <div class="calc-seq" hidden></div>
+      <div class="calc-warn" role="status" hidden></div>
       <div class="calc-pad"><div class="calc-keys">${KEYS.map(key).join('')}</div>
       <div class="calc-abc">${[...'abcdefghijklmnopqrstuvwxyz_'].map(c => `<button data-c="ch" data-v="${c}">${c}</button>`).join('')}<button data-c="ch" data-v=" " aria-label="띄어쓰기" title="띄어쓰기">␣</button></div>
       <div class="calc-pop" hidden></div></div>`;
@@ -2209,7 +2288,7 @@ const CALC = (() => {
     q('[data-c=fold]').textContent = st.fold ? '▴' : '▾'; q('[data-c=fold]').setAttribute('aria-label', st.fold ? '자판 펴기' : '자판 접기'); q('.calc-pad').hidden = st.fold;
     hist.innerHTML = st.hist.length ? st.hist.map((h, i) => `<div class="calc-row"><button class="calc-e" data-c="paste" data-v="e${i}" aria-label="이 식을 다시 넣기">${h.et ? tex('\\displaystyle ' + h.et) : esc(h.e)}</button><button class="calc-r" data-c="paste" data-v="r${i}" aria-label="이 결과를 넣기">${h.rt ? tex('\\displaystyle ' + h.rt) : esc(h.r)}</button>${(h.n || []).map(t => `<p class="calc-note">${esc(t)}</p>`).join('')}</div>`).join('')
       : '<p class="calc-note" style="padding:10px 0">식을 넣고 enter를 누릅니다. ctrl을 누른 다음 enter를 누르면 소수로 나옵니다. 기록의 식이나 결과를 누르면 아래 줄에 다시 들어갑니다.</p>';
-    hist.scrollTop = hist.scrollHeight; mods();
+    hist.scrollTop = hist.scrollHeight; mods(); drawWarn();
   }
   function mods() { el.dataset.mod = mod; for (const b of el.querySelectorAll('.calc-keys .m')) b.setAttribute('aria-pressed', b.dataset.v === mod); }
 
@@ -2263,7 +2342,7 @@ const CALC = (() => {
     putlinsys() { const n = +q('#calc-le').textContent; hide(); insert(`linSolve({${Array(n).fill(BOX).join(',')}},{${UNK.slice(0, n).join(',')}})`); },
     clearaz() { hide(); enterText('ClearAZ'); },
     clearhist() { hide(); st.hist = []; draw(); keep(); focusIn(); },
-    reset() { hide(); S = C.newState(); st.hist = []; st.tipped = 0; inp.value = ''; seq = null; drawSeq(); say(''); draw(); keep(); focusIn(); },
+    reset() { hide(); S = C.newState(); st.hist = []; st.tipped = 0; inp.value = ''; seq = null; lines = null; drawSeq(); say(''); draw(); keep(); focusIn(); },
   };
   function enterText(t) { inp.value = t; enter(false); }
 
@@ -2313,6 +2392,7 @@ const CALC = (() => {
       case 'fold': st.fold = !st.fold; hide(); draw(); keep(); place(); return;
       case 'close': return close();
       case 'next': return next();
+      case 'delstale': return delStale(v);
     }
   }
   /* 자판이 달린 기기에서 */
@@ -2332,8 +2412,27 @@ const CALC = (() => {
     focusIn();
   }
   /* 힌트나 팁의 여러 줄을 차례로 넣는다. 앞줄을 아직 계산하지 않았으면 먼저 계산하고 다음 줄을 넣는다 */
-  let seq = null;
+  let seq = null, lines = null;                                                        // lines: 힌트나 팁에서 넣은 줄들과 지금 자리 (한 줄짜리도 든다)
+  /* 지금 넣는 줄부터 끝까지, 줄이 문자나 미지수로 쓰는 이름 가운데 앞에서 저장한 값이나 함수가 남아 있는 것.
+     이 줄들이 스스로 저장하는 이름(→)은 저장한 줄 다음부터는 빼고 본다 */
+  function stale() {
+    if (!lines || !S) return []; const def = new Set(), out = [];
+    lines.list.forEach((l, i) => {
+      const n = C.names(l);
+      if (i >= lines.at) for (const x of n.use) { if (def.has(x) || out.includes(x)) continue; if (S.vars.has(x)) out.push(x); }
+      for (const x of n.def) def.add(x);
+    });
+    return out;
+  }
+  function drawWarn() {
+    const b = el?.querySelector('.calc-warn'); if (!b) return;
+    const l = stale(); b.hidden = !l.length; if (!l.length) { b.innerHTML = ''; return; }
+    const cmd = 'DelVar ' + l.join(',');
+    b.innerHTML = `<span><b>${esc(l.join(', '))}</b>에 앞에서 저장한 값이 남아 있습니다. 이 줄은 그 이름을 문자나 미지수로 쓰므로, 실제 계산기에서는 저장한 값이 먼저 들어가 답이 달라집니다. 먼저 지우세요.</span><button data-c="delstale" data-v="${esc(cmd)}">${esc(cmd)}</button>`;
+  }
+  function delStale(cmd) { const t = inp.value; enterText(cmd); if (!inp.value) { inp.value = t; inp.setSelectionRange(t.length, t.length); } drawWarn(); focusIn(); }   // 지우는 줄을 기록에 남기고, 넣으려던 줄은 그대로 둔다
   function drawSeq() {
+    drawWarn();
     const b = el?.querySelector('.calc-seq'); if (!b) return;
     b.hidden = !seq; if (!seq) { b.innerHTML = ''; return; }
     const n = seq.list.length, last = seq.at >= n - 1;
@@ -2347,10 +2446,10 @@ const CALC = (() => {
       if (!ap && seq.dec && S.mode !== 'approx') { const p = C.run(inp.value, C.load(C.dump(S))); if (!p.err && p.exact) why = `기기에서 enter만 누르면 ${p.text.length > 44 ? p.text.slice(0, 42) + '…' : p.text} 꼴로 나옵니다. 여기서는 ctrl+enter로 소수로 계산했습니다.`; }
       enter(ap || !!why, why); if (inp.value.trim()) return;
     }
-    seq.at++; const s = seq; open(s.list[s.at]); seq = s; drawSeq(); if (s.ap?.[s.at]) say(AP_TIP);
+    seq.at++; if (lines) lines.at = seq.at; const s = seq; open(s.list[s.at]); seq = s; drawSeq(); if (s.ap?.[s.at]) say(AP_TIP);
   }
   const AP_TIP = '이 줄은 ctrl을 누른 다음 enter를 눌러 소수로 봅니다.';
-  function put(t, list, at, dec, ap) { open(t); seq = Array.isArray(list) && list.length > 1 && at >= 0 ? { list: list.slice(), at, dec: !!dec, ap: Array.isArray(ap) ? ap.slice() : null } : null; drawSeq(); if (Array.isArray(ap) && ap[Math.max(0, at)]) say(AP_TIP); }   // dec: 힌트의 줄. 값이 분수나 π로 나오면 소수로 계산해 준다
-  function close() { if (!el || el.hidden) return; hide(); keep(); seq = null; drawSeq(); el.hidden = true; inp.blur(); }
+  function put(t, list, at, dec, ap) { open(t); seq = Array.isArray(list) && list.length > 1 && at >= 0 ? { list: list.slice(), at, dec: !!dec, ap: Array.isArray(ap) ? ap.slice() : null } : null; lines = seq ? { list: seq.list, at } : { list: [t], at: 0 }; drawSeq(); if (Array.isArray(ap) && ap[Math.max(0, at)]) say(AP_TIP); }   // dec: 힌트의 줄. 값이 분수나 π로 나오면 소수로 계산해 준다
+  function close() { if (!el || el.hidden) return; hide(); keep(); seq = null; lines = null; drawSeq(); el.hidden = true; inp.blur(); }
   return { open, close, toggle: () => el && !el.hidden ? close() : open(), put, on: () => !!el && !el.hidden, run: (src, opt) => { if (!S) restore(); return C.run(src, S, opt); }, core: C };
 })();
