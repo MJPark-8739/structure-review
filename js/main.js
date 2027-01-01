@@ -96,7 +96,7 @@ const ACT = {
   sol(k) { const g = S.g[k]; g.sol = !g.sol; if (g.sol && g.phase === 'idle' && itemOf(k)?.sols.length) g.peek = true; changed(); },   // 채점하기 전에 풀이를 펼치면 보고 푼 것으로 남긴다
   hint(k, el) { openHint(k, el.dataset.h); }, hintpane() { S.aid = !S.aid; changed(); },
   hintmake(k) { makeHints(k); }, hintstop(k) { S.hm[k]?.ctl?.abort(); }, hintout(k) { hintOutside(k); },
-  calc() { CALC.toggle(); }, calcput(v, el) { const l = el?.closest('.kin'), bs = l ? [...l.querySelectorAll('[data-a=calcput]')] : []; CALC.put(v, bs.map(b => b.dataset.v), bs.indexOf(el)); }, calcsec(v) { const e = document.getElementById('ct' + v); if (e) scrollTo({ top: Math.max(0, e.getBoundingClientRect().top + scrollY - 12), behavior: 'smooth' }); },
+  calc() { CALC.toggle(); }, calcput(v, el) { const l = el?.closest('.kin'), bs = l ? [...l.querySelectorAll('[data-a=calcput]')] : []; CALC.put(v, bs.map(b => b.dataset.v), bs.indexOf(el), !!l?.hasAttribute('data-dec'), bs.length ? bs.map(b => b.hasAttribute('data-ap')) : [!!el?.hasAttribute?.('data-ap')]); }, calcsec(v) { const e = document.getElementById('ct' + v); if (e) scrollTo({ top: Math.max(0, e.getBoundingClientRect().top + scrollY - 12), behavior: 'smooth' }); },
   grade(k) { gradeByClaude(k); }, gstop(k) { S.g[k].ctl?.abort(); }, self(k) { selfGrade(k); },
   gback(k) { Object.assign(S.g[k], { phase: 'idle', r: null, err: '' }); changed(); },
   cause(c, el) { const g = S.g[el.dataset.k]; g.cause = g.cause === c ? '' : c; changed(); },

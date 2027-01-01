@@ -36,16 +36,16 @@ function vTheory(arg) {
   return out + '</section></div>';
 }
 
-/* 계산기 팁: TI-Nspire CX II를 시험장에서처럼 쓰는 법. 「계산기에 넣기」는 앱의 계산기에 그 식을 넣어 준다 */
+/* 계산기 팁: TI-Nspire CX II CAS를 시험장에서처럼 쓰는 법. 「계산기에 넣기」는 앱의 계산기에 그 식을 넣어 준다 */
 const keyTxt = s => esc(s).replace(/\[\[(.+?)\]\]/g, '<kbd>$1</kbd>').replace(/`(.+?)`/g, '<code>$1</code>');
-const tryRows = l => `<ul class="kin">${l.map(([e, r, n]) => `<li><code>${esc(e)}</code><span class="res num">${esc(r)}</span>${n ? `<span class="sm mu">${esc(n)}</span>` : ''}<button class="chip" data-a="calcput" data-v="${esc(e)}">계산기에 넣기</button></li>`).join('')}</ul>`;
+const tryRows = l => `<ul class="kin">${l.map(([e, r, n, a]) => `<li><code>${esc(e)}</code><span class="res num">${esc(r)}</span>${n ? `<span class="sm mu">${esc(n)}</span>` : ''}<button class="chip" data-a="calcput" data-v="${esc(e)}"${a ? ' data-ap' : ''}>계산기에 넣기</button></li>`).join('')}</ul>`;   // a: ctrl 다음 enter로 넣는 줄
 function vCalcTips() {
   const G = typeof CALC_GUIDE === 'object' ? CALC_GUIDE : [];
   return `<div class="pad"><h1>이론</h1>${theoryTabs('calc')}
-    <section class="sec"><div class="top"><h2>계산기 빨리 쓰기</h2><span class="mu">TI-Nspire CX II</span></div>
+    <section class="sec"><div class="top"><h2>계산기 빨리 쓰기</h2><span class="mu">TI-Nspire CX II CAS</span></div>
       <p class="lead" style="margin:0;max-width:40em">시험장에서 쓰는 순서대로 모았습니다. 「계산기에 넣기」를 누르면 앱의 계산기에 식이 들어갑니다. 같은 식을 실제 계산기에도 넣어 보며 손에 익히세요.</p>
       <div class="btns" style="margin-top:16px"><button class="btn p" data-a="calc">${ico('calc')}계산기 열기</button></div>
-      <p class="tip" style="margin-top:16px">글쇠 이름과 함수 쓰는 법은 TI의 설명서를 따랐습니다. <b>menu 뒤의 번호</b>는 CX II(CAS가 아닌 기종) 기준이고 OS 버전에 따라 다를 수 있으니, 기기 화면에서 한 번 확인해 두세요. CX II CAS의 번호는 계산기의 menu 화면에 함께 적어 두었습니다.</p>
+      <p class="tip" style="margin-top:16px">글쇠 이름과 함수 쓰는 법은 TI의 설명서를 따랐습니다. <b>menu 뒤의 번호</b>는 CX II CAS(OS 5.4) 기준이고 OS 버전에 따라 다를 수 있으니, 기기 화면에서 한 번 확인해 두세요. 「해 보기」의 값은 이 앱의 계산기로 확인한 것이고, 문자식은 기기에서 항의 순서가 다르게 보일 수 있습니다.</p>
       <div class="slide" style="margin-top:14px">${G.map((s, i) => `<button class="chip" data-a="calcsec" data-v="${i}">${esc(s.h)}</button>`).join('')}</div></section>
     ${G.map((s, i) => `<section class="sec" id="ct${i}"><h2>${esc(s.h)}</h2><div class="ctips">${s.tips.map(t => `<article><h3>${esc(t.t)}</h3>${t.p.map(p => `<p>${keyTxt(p)}</p>`).join('')}${t.try?.length ? `<p class="sm mu" style="margin-top:12px">해 보기${t.try.length > 1 ? ' · 위에서부터 차례로 넣습니다' : ''}</p>${tryRows(t.try)}` : ''}</article>`).join('')}</div></section>`).join('')}
     <p class="sm mu" style="margin-top:28px">참고한 설명서: ${(typeof CALC_SOURCES === 'object' ? CALC_SOURCES : []).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(', ')}</p></div>`;
